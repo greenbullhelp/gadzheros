@@ -86,6 +86,33 @@ gadzheros/
 | **Бій** | **Результат** |
 | ![Бій](docs/screens/battle.jpg) | ![Результат](docs/screens/result.jpg) |
 
+## Ресурси
+
+Усі зовнішні файли гри й звідки вони взялися.
+
+### Зображення
+
+| Файл | Що це | Джерело |
+|---|---|---|
+| `assets/ui/menu_bg.png` | фон головного екрана: Цезар на стіні, палац, місто | надано власником проєкту, 07.12.2026 |
+| `assets/ui/shop_bg.png` | фон магазину: зал із трьома постаментами | надано власником проєкту, 07.12.2026 |
+| `assets/ui/battle_bg.png` | поле бою: річка, два мости, чотири вежі | надано власником проєкту, 07.12.2026 |
+| `assets/cards/card_01_scout.png` … `card_08_caesar.png` | 8 карток колоди | вирізано із сітки 4×2, наданої власником проєкту, 07.12.2026 |
+| `assets/**/*.webp` | стиснені копії PNG, які вантажить гра | зроблено з PNG вище (WebP, якість 80–82) |
+
+### Музика
+
+| Файл | Що це | Джерело | Ліцензія |
+|---|---|---|---|
+| `assets/audio/menu_theme.mp3` | головний екран і магазин | «Medieval: Exploration», автор RandomMind, [OpenGameArt](https://opengameart.org/content/medieval-exploration) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `assets/audio/battle_theme.mp3` | бій | «Medieval: Battle», автор RandomMind, [OpenGameArt](https://opengameart.org/content/medieval-battle) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
+
+Треки перекодовано (112–128 кбіт/с) і вирівняно за гучністю. Автор подяки не вимагає, але ми її залишаємо: дякуємо, RandomMind!
+
+### Намальовано кодом
+
+Логотип, лаврові гілки, портрет вождя варварів, предмети магазину, вежі й маркери на полі — SVG і Canvas у `js/art.js` і `js/render.js`.
+
 ## Дорожня карта
 
 - [x] Прототип: головний екран, бій проти бота, магазин-заглушка, навчальний бій
