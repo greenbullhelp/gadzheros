@@ -233,5 +233,123 @@ test('бот проти бота: 40 повних боїв без помилок
   }
 });
 
+// ── Мости й вода ──
+const BRIDGE_Y = [0.14, 0.78];
+function waterViolation(G, s) {
+  const F = G.FIELD;
+  for (const u of s.units) {
+    const p = G.unitPoint(u);
+    if (p.fx >= F.water[0] && p.fx <= F.water[1] && Math.abs(p.fy - BRIDGE_Y[u.lane]) > F.bridgeHalf) {
+      return `${u.key} (доріжка ${u.lane}) у воді: fx=${p.fx.toFixed(3)} fy=${p.fy.toFixed(3)}`;
+    }
+  }
+  return null;
+}
+function bridgeGapViolation(G, s) {
+  const F = G.FIELD;
+  const on = s.units.map(u => ({ u, fx: G.lanePoint(u.lane, u.x).fx }))
+    .filter(o => o.fx >= F.bridge[0] && o.fx <= F.bridge[1]);
+  for (let i = 0; i < on.length; i++) for (let j = i + 1; j < on.length; j++) {
+    if (on[i].u.lane === on[j].u.lane && Math.abs(on[i].fx - on[j].fx) < F.bridgeGap - 1e-9) {
+      return `${on[i].u.key} і ${on[j].u.key} ближче за ${F.bridgeGap}: ${Math.abs(on[i].fx - on[j].fx).toFixed(4)}`;
+    }
+  }
+  return null;
+}
+function crossLane(G, lane, side) {
+  const s = G.createGame({ seed: 21, bot: false });
+  quietTowers(s);
+  s.sides[side].mana = 10;
+  const key = 'cavalry';
+  if (side === 0) s.sides[0].hand[0] = key; else s.sides[1].hand[0] = key;
+  assert.ok(G.play(s, side, 0, lane, side === 0 ? 7 : 11));
+  const u = s.units[0];
+  const F = G.FIELD;
+  let sawLeft = false, sawRight = false, inWaterBand = 0;
+  for (let t = 0; t < 400; t++) {
+    const p = G.unitPoint(u);
+    if (p.fx < F.water[0]) sawLeft = true;
+    if (p.fx > F.water[1]) sawRight = true;
+    if (p.fx >= F.water[0] && p.fx <= F.water[1]) {
+      inWaterBand++;
+      assert.ok(Math.abs(p.fy - BRIDGE_Y[lane]) <= F.bridgeHalf, `над водою поза мостом: fy=${p.fy}`);
+    }
+    G.step(s, 0.05);
+  }
+  assert.ok(sawLeft && sawRight, 'юніт мав перейти річку');
+  assert.ok(inWaterBand > 0, 'юніт мав пройти смугою річки');
+}
+
+test('маршрути: вежі й мости в заданих точках', G => {
+  const near = (p, x, y) => Math.abs(p.fx - x) < 1e-9 && Math.abs(p.fy - y) < 1e-9;
+  assert.ok(near(G.lanePoint(0, 1.5), 0.09, 0.12));
+  assert.ok(near(G.lanePoint(0, 9), 0.50, 0.14));
+  assert.ok(near(G.lanePoint(0, 16.5), 0.92, 0.10));
+  assert.ok(near(G.lanePoint(1, 1.5), 0.05, 0.68));
+  assert.ok(near(G.lanePoint(1, 9), 0.50, 0.78));
+  assert.ok(near(G.lanePoint(1, 16.5), 0.94, 0.68));
+  assert.ok(Math.abs(G.laneX(1, G.lanePoint(1, 5.3).fx) - 5.3) < 1e-9);
+});
+
+test('верхня доріжка: річку перетинає тільки верхній міст (в обидва боки)', G => {
+  crossLane(G, 0, 0);
+  crossLane(G, 0, 1);
+});
+
+test('нижня доріжка: річку перетинає тільки нижній міст (в обидва боки)', G => {
+  crossLane(G, 1, 0);
+  crossLane(G, 1, 1);
+});
+
+test('на мості два юніти не стоять в одній точці (відстань ≥ 0,04)', G => {
+  const s = G.createGame({ seed: 22, bot: false });
+  quietTowers(s);
+  // Перший повільний таран, за ним три швидкі вершники з тієї самої точки.
+  s.units.push({ id: 101, key: 'ram', side: 0, lane: 0, x: 7.6, hp: 1000, maxHp: 1000, timer: 0, offset: 0 });
+  for (let k = 0; k < 3; k++) {
+    s.units.push({ id: 102 + k, key: 'cavalry', side: 0, lane: 0, x: 7.0, hp: 500, maxHp: 500, timer: 0, offset: 0 });
+  }
+  let maxOnBridge = 0;
+  for (let t = 0; t < 300; t++) {
+    G.step(s, 0.05);
+    const bad = bridgeGapViolation(G, s);
+    assert.equal(bad, null, bad);
+    maxOnBridge = Math.max(maxOnBridge, s.units.filter(u => G.onBridge(u.lane, u.x)).length);
+    const ram = s.units.find(u => u.id === 101);
+    if (G.onBridge(ram.lane, ram.x)) {
+      assert.ok(s.units.every(u => u === ram || u.x < ram.x), 'вершники не обганяють таран на мості');
+    }
+  }
+  assert.ok(maxOnBridge >= 2, 'на мості мали одночасно бути кілька юнітів, було ' + maxOnBridge);
+});
+
+test('юніт чекає на вході, якщо міст зайнятий', G => {
+  const s = G.createGame({ seed: 23, bot: false });
+  quietTowers(s);
+  s.units.push({ id: 201, key: 'ram', side: 0, lane: 1, x: 8.6, hp: 1000, maxHp: 1000, timer: 0, offset: 0 });
+  s.units.push({ id: 202, key: 'cavalry', side: 0, lane: 1, x: 7.0, hp: 500, maxHp: 500, timer: 0, offset: 0 });
+  G.step(s, 1.5);
+  const ram = s.units[0], cav = s.units[1];
+  const gap = G.lanePoint(1, ram.x).fx - G.lanePoint(1, cav.x).fx;
+  assert.ok(gap >= G.FIELD.bridgeGap - 1e-9 && gap < G.FIELD.bridgeGap + 0.01, 'вершник стоїть за тараном: ' + gap);
+});
+
+test('40 боїв бот проти бота: ніхто не йде крізь воду і не злипається на мості', G => {
+  for (let seed = 100; seed < 140; seed++) {
+    const s = G.createGame({ seed });
+    let t = 0;
+    while (!s.over && t < 4000) {
+      if (t % 20 === 0) G.botThink(s, 0);
+      G.step(s, 0.05);
+      const w = waterViolation(G, s);
+      assert.equal(w, null, 'бій ' + seed + ': ' + w);
+      const g = bridgeGapViolation(G, s);
+      assert.equal(g, null, 'бій ' + seed + ': ' + g);
+      t++;
+    }
+    assert.equal(s.over, true, 'бій ' + seed + ' не закінчився');
+  }
+});
+
 console.log(`\n${passed} пройдено, ${failed} провалено`);
 if (failed) process.exit(1);

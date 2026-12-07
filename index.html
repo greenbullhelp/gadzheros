@@ -9,17 +9,19 @@
 <meta name="description" content="GADJEROS — прототип карткової стратегії для браузера на телефоні.">
 <title>GADJEROS</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%232a1626'/%3E%3Ctext x='16' y='23' text-anchor='middle' font-family='Georgia' font-size='20' fill='%23e6dcc6'%3EG%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/style.css?v=1">
+<link rel="stylesheet" href="css/style.css?v=2">
+<link rel="preload" as="image" href="assets/ui/menu_bg.webp">
 </head>
 <body>
 
 <!-- Головний екран -->
 <section id="scr-main" class="screen on" aria-label="Головний екран">
-  <div class="scene" id="scene"></div>
+  <div class="bg bg-menu"></div>
   <div class="badge">
     <div class="badge-pic" id="badgePic"></div>
     <div><b>Легат</b><span>рів. 1</span></div>
   </div>
+  <button class="mute corner" type="button" aria-label="Вимкнути звук"></button>
   <h1 class="logo"><span class="logo-laurel" id="logoLaurel"></span>GADJEROS<i></i></h1>
   <nav class="menu">
     <button class="btn btn-big" id="btnBattle" type="button">Бій</button>
@@ -27,40 +29,38 @@
   </nav>
 </section>
 
-<!-- Магазин (макет) -->
+<!-- Магазин (макет): предмети стоять на постаментах фону -->
 <section id="scr-shop" class="screen" aria-label="Магазин">
-  <header class="bar">
+  <div class="bg bg-shop"></div>
+  <div class="stage" id="shopStage"></div>
+  <header class="shop-top">
     <button class="btn btn-icon" id="shopBack" type="button" aria-label="Назад">‹</button>
-    <h2 class="logo logo-small">GADJEROS<i></i></h2>
-    <div class="coins"><span class="coin"></span>1 250</div>
+    <div class="shop-title"><h2 class="logo logo-small">GADJEROS<i></i></h2><small>Покупки поки не працюють — це макет</small></div>
+    <div class="shop-right"><div class="coins"><span class="coin"></span>1 250</div><button class="mute" type="button" aria-label="Вимкнути звук"></button></div>
   </header>
-  <div class="arches" id="arches"></div>
-  <footer class="shop-foot">
-    <p>Покупки поки не працюють — це макет магазину.</p>
-    <button class="btn" id="shopBack2" type="button">Назад</button>
-  </footer>
 </section>
 
-<!-- Бій -->
+<!-- Бій: поле повністю, панелі збоку, рука внизу -->
 <section id="scr-battle" class="screen" aria-label="Бій">
-  <header class="hud-top">
+  <aside class="side side-l">
     <button class="btn btn-icon" id="battleExit" type="button" aria-label="На головну">‹</button>
-    <div class="plate"><div class="plate-pic" id="picPlayer"></div><div><b>Цезар</b><span id="shieldPlayer"></span></div></div>
-    <div class="timer"><span id="timer">3:00</span><small id="timerNote"></small></div>
-    <div class="plate plate-r"><div><b>Вождь варварів</b><span id="shieldBot"></span></div><div class="plate-pic" id="picBot"></div></div>
-  </header>
+    <div class="plate"><div class="plate-pic" id="picPlayer"></div><b>Цезар</b><span id="shieldPlayer"></span></div>
+    <div class="mana" aria-label="Мана">
+      <div class="mana-bar"><div class="mana-fill" id="manaFill"></div><div class="mana-ticks"></div></div>
+      <div class="mana-num" id="manaNum">5</div>
+    </div>
+  </aside>
   <div class="field" id="fieldBox">
     <canvas id="field"></canvas>
     <div class="toast" id="toast"></div>
   </div>
-  <footer class="hud-bottom">
-    <div class="mana">
-      <div class="mana-num" id="manaNum">5</div>
-      <div class="mana-bar"><div class="mana-fill" id="manaFill"></div><div class="mana-ticks"></div></div>
-    </div>
-    <div class="hand" id="hand"></div>
+  <aside class="side side-r">
+    <button class="mute" type="button" aria-label="Вимкнути звук"></button>
+    <div class="plate"><div class="plate-pic plate-pic-r" id="picBot"></div><b>Вождь</b><span id="shieldBot"></span></div>
+    <div class="timer"><span id="timer">3:00</span><small id="timerNote"></small></div>
     <div class="next"><small>Далі</small><div id="nextCard"></div></div>
-  </footer>
+  </aside>
+  <footer class="hand-row"><div class="hand" id="hand"></div></footer>
 
   <div class="overlay" id="tutorial" hidden>
     <div class="dialog">
@@ -84,11 +84,12 @@
 
 <div class="rotate" aria-live="polite"><div><div class="rotate-ico"></div>Поверніть телефон горизонтально</div></div>
 
-<script src="js/data.js?v=1"></script>
-<script src="js/engine.js?v=1"></script>
-<script src="js/bot.js?v=1"></script>
-<script src="js/art.js?v=1"></script>
-<script src="js/render.js?v=1"></script>
-<script src="js/ui.js?v=1"></script>
+<script src="js/data.js?v=2"></script>
+<script src="js/engine.js?v=2"></script>
+<script src="js/bot.js?v=2"></script>
+<script src="js/art.js?v=2"></script>
+<script src="js/audio.js?v=2"></script>
+<script src="js/render.js?v=2"></script>
+<script src="js/ui.js?v=2"></script>
 </body>
 </html>

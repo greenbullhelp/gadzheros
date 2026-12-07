@@ -7,37 +7,75 @@
 
   var TUTORIAL = [
     'Мана наповнюється внизу. Чекай, доки її вистачить на картку.',
-    'Торкнись картки, потім місця на своїй половині поля — ліворуч від річки.',
+    'Торкнись картки, потім місця на своїй половині поля — ліворуч від річки. Юніти переходять річку лише мостами.',
     'Зруйнуй ворожу вежу або переможи вождя. Бережи Цезаря: перші 30 секунд його захищає щит.'
   ];
 
   function seen() { try { return localStorage.getItem(TUTORIAL_KEY) === '1'; } catch (e) { return false; } }
   function markSeen() { try { localStorage.setItem(TUTORIAL_KEY, '1'); } catch (e) { /* приватний режим */ } }
 
-  // ── Екрани ──
-  function show(id) {
-    ['scr-main', 'scr-shop', 'scr-battle'].forEach(function (s) { $(s).classList.toggle('on', s === id); });
-  }
-
   // ── Головний екран і магазин ──
+  // Предмети магазину: x і підошва y — частки фону shop_bg (1774×887), w — ширина предмета від ширини фону.
+  var SHOP_IMG = [1774, 887], PEDESTAL_BOTTOM = 0.76;
+  var SHOP = [
+    { kind: 'armor', name: 'Броня «Стара бронза»', price: 300, x: 0.24, y: 0.53, w: 0.115 },
+    { kind: 'standard', name: 'Штандарт легіону', price: 250, x: 0.50, y: 0.46, w: 0.16 },
+    { kind: 'frame', name: 'Рамка портрета «Лавр»', price: 150, x: 0.77, y: 0.53, w: 0.105 }
+  ];
+
   function buildStatic() {
-    $('scene').innerHTML = G.art.scene();
-    $('badgePic').innerHTML = G.art.bust(0);
-    $('picPlayer').innerHTML = G.art.bust(0);
+    var caesarPic = '<img src="' + G.cardSrc('caesar') + '" alt="">';
+    $('badgePic').innerHTML = caesarPic;
+    $('picPlayer').innerHTML = caesarPic;
     $('picBot').innerHTML = G.art.bust(1);
     $('logoLaurel').innerHTML = '<svg viewBox="0 0 140 44" aria-hidden="true">' +
       G.art.laurel([66, 40], [30, 40], [8, 14], 7, 8, '#6f6431', '#c9a85c') +
       G.art.laurel([74, 40], [110, 40], [132, 14], 7, 8, '#6f6431', '#c9a85c') + '</svg>';
-    var items = [
-      { kind: 'armor', name: 'Броня «Стара бронза»', price: 300 },
-      { kind: 'standard', name: 'Штандарт легіону', price: 250 },
-      { kind: 'frame', name: 'Рамка портрета «Лавр»', price: 150 }
-    ];
-    $('arches').innerHTML = items.map(function (it) {
-      return '<div class="arch">' + G.art.shopItem(it.kind) + '<h3>' + it.name + '</h3>' +
+    $('shopStage').innerHTML = SHOP.map(function (it, i) {
+      return '<div class="item" data-n="' + i + '">' + G.art.shopItem(it.kind) + '</div>' +
+        '<div class="tag" data-n="' + i + '"><h3>' + it.name + '</h3>' +
         '<div class="price"><span class="coin"></span>' + it.price + '</div>' +
         '<button class="btn" type="button" disabled>Скоро</button></div>';
     }).join('');
+    var mutes = document.querySelectorAll('.mute');
+    for (var i = 0; i < mutes.length; i++) mutes[i].innerHTML = G.art.speaker;
+  }
+
+  // Прямокутник фону після background-size: cover.
+  function coverRect(W, H, iw, ih) {
+    var k = Math.max(W / iw, H / ih), w = iw * k, h = ih * k;
+    return { x: (W - w) / 2, y: (H - h) / 2, w: w, h: h };
+  }
+
+  function layoutShop() {
+    var W = window.innerWidth, H = window.innerHeight, r = coverRect(W, H, SHOP_IMG[0], SHOP_IMG[1]);
+    var stage = $('shopStage');
+    SHOP.forEach(function (it, i) {
+      var el = stage.querySelector('.item[data-n="' + i + '"]'), tag = stage.querySelector('.tag[data-n="' + i + '"]');
+      var size = it.w * r.w;
+      el.style.width = size + 'px'; el.style.height = size + 'px';
+      el.style.left = (r.x + it.x * r.w) + 'px';
+      el.style.top = (r.y + it.y * r.h) + 'px';
+      var top = r.y + PEDESTAL_BOTTOM * r.h + 6, th = tag.offsetHeight || 84;
+      tag.style.left = (r.x + it.x * r.w) + 'px';
+      tag.style.top = Math.min(top, H - th - 6) + 'px';
+    });
+  }
+
+  // Розкладка бою A: поле 2:1 повністю, панелі збоку, рука внизу.
+  function layoutBattle() {
+    var W = window.innerWidth, H = window.innerHeight;
+    var hand = Math.max(76, Math.min(130, H * 0.21)), side = Math.max(96, W * 0.11);
+    var fh = Math.floor(Math.min(H - hand, (W - side * 2) / 2)), fw = fh * 2;
+    var box = $('scr-battle');
+    box.style.setProperty('--fw', fw + 'px');
+    box.style.setProperty('--fh', fh + 'px');
+  }
+
+  function show(id) {
+    ['scr-main', 'scr-shop', 'scr-battle'].forEach(function (x) { $(x).classList.toggle('on', x === id); });
+    if (id === 'scr-shop') layoutShop();
+    G.music.use(id === 'scr-battle' ? 'battle' : 'menu');
   }
 
   // ── Бій ──
@@ -56,7 +94,8 @@
     var c = C[key];
     return '<button class="card' + (c.commander ? ' cmd' : '') + '" type="button"' + (i != null ? ' data-i="' + i + '"' : '') +
       ' aria-label="' + c.name + ', ' + c.cost + ' мани">' +
-      '<span class="cost">' + c.cost + '</span>' + G.art.cardIcon(key) + '<span class="nm">' + c.name + '</span></button>';
+      '<img src="' + G.cardSrc(key) + '" alt="" draggable="false">' +
+      '<span class="cost">' + c.cost + '</span><span class="nm">' + c.name + '</span></button>';
   }
 
   function renderHand() {
@@ -77,7 +116,7 @@
     renderHand();
     var m = Math.floor(sd.mana);
     var w = (sd.mana / R.manaMax * 100).toFixed(1);
-    if (w !== hud.mana) { hud.mana = w; $('manaFill').style.width = w + '%'; $('manaNum').textContent = m; }
+    if (w !== hud.mana) { hud.mana = w; $('manaFill').style.height = w + '%'; $('manaNum').textContent = m; }
     var low = sd.hand.map(function (k, i) { return (C[k].cost > sd.mana ? 1 : 0) + (sel === i ? 2 : 0); }).join('');
     if (low !== hud.low) {
       hud.low = low;
@@ -125,6 +164,7 @@
     sel = null;
     hud = { hand: '', mana: -1, timer: '', low: '', shieldP: '', shieldB: '', note: '' };
     $('result').hidden = true;
+    layoutBattle();
     show('scr-battle');
     if (!renderer) renderer = new G.Renderer($('field'));
     renderer.resize();
@@ -179,10 +219,11 @@
 
   function init() {
     buildStatic();
+    G.music.init();
+    G.music.use('menu');
     $('btnBattle').addEventListener('click', startBattle);
     $('btnShop').addEventListener('click', function () { show('scr-shop'); });
     $('shopBack').addEventListener('click', function () { show('scr-main'); });
-    $('shopBack2').addEventListener('click', function () { show('scr-main'); });
     $('battleExit').addEventListener('click', leaveBattle);
     $('resAgain').addEventListener('click', startBattle);
     $('resHome').addEventListener('click', leaveBattle);
@@ -201,7 +242,10 @@
     var rz = 0;
     window.addEventListener('resize', function () {
       clearTimeout(rz);
-      rz = setTimeout(function () { if (renderer && state) { renderer.resize(); renderer.draw(state, sel); } }, 120);
+      rz = setTimeout(function () {
+        if ($('scr-shop').classList.contains('on')) layoutShop();
+        if (renderer && state) { layoutBattle(); renderer.resize(); renderer.draw(state, sel); }
+      }, 120);
     });
   }
 

@@ -25,6 +25,54 @@
     return { mana: R.manaStart, hand: order.slice(0, R.hand), queue: order.slice(R.hand), rate: 1, played: 0 };
   }
 
+  // ── Маршрути через мости ──
+  var F = G.FIELD;
+
+  // Позиція вздовж доріжки (0…18) → точка поля {fx, fy}.
+  G.lanePoint = function (lane, x) {
+    var p = F.lanes[lane], a, b, t;
+    if (x <= R.river) { a = p[0]; b = p[1]; t = (x - R.towerX[0]) / (R.river - R.towerX[0]); }
+    else { a = p[1]; b = p[2]; t = (x - R.river) / (R.towerX[1] - R.river); }
+    return { fx: a[0] + (b[0] - a[0]) * t, fy: a[1] + (b[1] - a[1]) * t };
+  };
+
+  // Точка поля (fx) → позиція вздовж доріжки.
+  G.laneX = function (lane, fx) {
+    var p = F.lanes[lane];
+    if (fx <= p[1][0]) return R.towerX[0] + (fx - p[0][0]) / (p[1][0] - p[0][0]) * (R.river - R.towerX[0]);
+    return R.river + (fx - p[1][0]) / (p[2][0] - p[1][0]) * (R.towerX[1] - R.river);
+  };
+
+  G.onBridge = function (lane, x) {
+    var fx = G.lanePoint(lane, x).fx;
+    return fx >= F.bridge[0] && fx <= F.bridge[1];
+  };
+
+  // Де малювати юніта: на доріжці з невеликим зсувом убік, який біля мосту зникає,
+  // щоб ніхто не опинився над водою.
+  G.unitPoint = function (u) {
+    var p = G.lanePoint(u.lane, u.x);
+    var d = Math.abs(p.fx - 0.5), fade = Math.max(0, Math.min(1, (d - 0.08) / 0.06));
+    p.fy += (u.offset || 0) * 0.025 * fade;
+    return p;
+  };
+
+  // Черга на мості: не підходити ближче за bridgeGap до юніта попереду, якщо хтось із них на мості.
+  function bridgeBlocked(s, u, nx) {
+    var dir = u.side === 0 ? 1 : -1;
+    var nfx = G.lanePoint(u.lane, nx).fx, nOn = nfx >= F.bridge[0] && nfx <= F.bridge[1];
+    for (var i = 0; i < s.units.length; i++) {
+      var o = s.units[i];
+      if (o === u || o.lane !== u.lane || o.hp <= 0) continue;
+      var ahead = (o.x - u.x) * dir > 0 || (o.x === u.x && o.id < u.id);
+      if (!ahead) continue;
+      var ofx = G.lanePoint(o.lane, o.x).fx;
+      var oOn = ofx >= F.bridge[0] && ofx <= F.bridge[1];
+      if ((nOn || oOn) && Math.abs(nfx - ofx) < F.bridgeGap) return true;
+    }
+    return false;
+  }
+
   G.createGame = function (opt) {
     opt = opt || {};
     var rand = rng(opt.seed != null ? opt.seed : Date.now());
@@ -165,7 +213,8 @@
           if (c.ranged) s.fx.push({ lane: u.lane, x1: u.x, x2: foe ? foe.x : tw.x, t: 0.25, side: u.side });
         }
       } else {
-        u.x += (u.side === 0 ? 1 : -1) * c.speed * dt;
+        var nx = u.x + (u.side === 0 ? 1 : -1) * c.speed * dt;
+        if (!bridgeBlocked(s, u, nx)) u.x = nx;
       }
       if (u.swing > 0) u.swing -= dt;
     }
