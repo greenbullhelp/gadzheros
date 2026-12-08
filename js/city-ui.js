@@ -820,7 +820,7 @@
     place = null; $('cityPill').hidden = true;
     G.ui.show('scr-city');
     resize();
-    if (firstOpen) { firstOpen = false; centreOn(HALL[0], HALL[1], hallK(minK() * 1.2), false); }
+    if (firstOpen) { firstOpen = false; centreOn(HALL[0], HALL[1], Math.min(maxK(), Math.max(minK() * 1.6, 0.55)), false); }   // здалеку: видно місто, ліс і дороги
     renderRes(); renderSheet(); draw();
     refreshTimer();
     tick();

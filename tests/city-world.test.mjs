@@ -166,12 +166,31 @@ test('розвідник відкриває радіус 2 на кожному �
   assert.equal(W.revealedCount(s), n0);
 });
 
-test('туман: нове місто бачить лише площу й 2 клітинки довкола', () => {
-  const G = load(), W = G.cityWorld, s = G.city.create(7, 0);
-  assert.equal(W.revealedCount(s), 11 * 11);
-  assert.ok(W.isRevealed(s, HR, HC) && W.isRevealed(s, HR - 5, HC - 5) && W.isRevealed(s, HR + 5, HC + 5));
-  assert.ok(!W.isRevealed(s, HR - 6, HC) && !W.isRevealed(s, 12, HC));
-  assert.equal(G.city.canBuild(s, 'house', HR - 7, HC - 2).reason, 'Ділянку ще не розвідано');
+test('туман: нове місто бачить околиці (радіус 13) і найближчу дорогу на схід до мосту', () => {
+  const G = load(), W = G.cityWorld, C = G.CITY;
+  for (const seed of [7, 11, 123, 2026, 99999]) {
+    const s = G.city.create(seed, 0), cells = s.map.cells, R = C.FOG.startView;
+    assert.ok(W.isRevealed(s, HR - R, HC - R) && W.isRevealed(s, HR - R, HC + R), 'околиці відкрито ' + seed);
+    assert.ok(!W.isRevealed(s, HR - R - 1, HC - R), 'далі околиць туман ' + seed);
+    assert.ok(!W.isRevealed(s, 30, 8), 'північ під туманом ' + seed);
+    // на старті видно ліс по краю і хоча б один міст через річку
+    let forest = false, bridge = false;
+    for (let r = 0; r < 96; r++) for (let c = 0; c < 96; c++) if (W.isRevealed(s, r, c)) {
+      if (C.TILES[cells[r][c].t].forest) forest = true;
+      if (C.TILES[cells[r][c].t].bridge) bridge = true;
+    }
+    assert.ok(forest && bridge, 'видно ліс і міст ' + seed);
+    // повторний виклик нічого не відкриває
+    assert.equal(W.revealStart(s), 0);
+  }
+  const s = G.city.create(7, 0);
+  assert.equal(G.city.canBuild(s, 'house', 30, 8).reason, 'Ділянку ще не розвідано');
+  // старе збереження v3 з маленьким туманом після відкриття бачить околиці
+  const small = G.city.create(7, 0);
+  small.fog = new Array(96 * 96 + 1).join('0');
+  W.reveal(small, HR, HC, 5);
+  const back = G.city.restore(G.city.serialize(small), 1, 0).state;
+  assert.ok(W.isRevealed(back, HR - 13, HC + 13) && W.revealedCount(back) === W.revealedCount(s));
 });
 
 test('накази: розвідник не атакує; новий наказ замінює старий; «Стоп» тримає позицію; «Додому»', () => {
