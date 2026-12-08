@@ -100,7 +100,7 @@
   C.BATTLE = {
     // У якому порядку казарма відкриває картки (кількість — barracks.unlockedCards за рівнем).
     unlockOrder: ['legion', 'archer', 'spear', 'caesar', 'scout', 'cavalry', 'ballista', 'ram'],
-    noBarracks: { unlockedCards: 4, startMana: 5 },   // місто без казарми
+    noBarracks: { unlockedCards: 5, startMana: 5 },   // місто без казарми; менше 5 карток бути не може (рука 4 + «Далі»)
     forgePerLevel: { hp: 0.08, atk: 0.08 }            // +8 % здоров'я й атаки за кожен рівень картки понад 1
   };
 

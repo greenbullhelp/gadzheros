@@ -8,7 +8,8 @@
   // Що місто дає гравцеві: колода (відкриті картки), стартова мана, множники сили карток.
   cb.playerSetup = function (state) {
     var bonus = G.city.barracksBonus(state) || BT.noBarracks;
-    var n = Math.max(G.RULES.hand, Math.min(BT.unlockOrder.length, bonus.unlockedCards));
+    // Щонайменше рука + 1 картка: екран бою показує «Далі» — наступну картку з черги, і вона мусить існувати.
+    var n = Math.max(G.RULES.hand + 1, Math.min(BT.unlockOrder.length, bonus.unlockedCards));
     var deck = BT.unlockOrder.slice(0, n), mods = {};
     deck.forEach(function (k) {
       var up = G.city.cardLevel(state, k) - 1;

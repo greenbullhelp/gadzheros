@@ -304,10 +304,13 @@ function bonusCity(G) {
   return st;
 }
 
-test('перехідник: без казарми — 4 картки й мана 5, без множників', () => {
+test('перехідник: без казарми — 5 карток і мана 5, без множників; казарма рів. 1 — теж 5 (рука 4 + «Далі»)', () => {
   const G = load(CITY_BATTLE);
-  const p = G.cityBattle.playerSetup(G.city.create(7, 0));
-  assert.deepEqual([...p.deck], ['legion', 'archer', 'spear', 'caesar']);
+  const st = G.city.create(7, 0);
+  const p = G.cityBattle.playerSetup(st);
+  assert.deepEqual([...p.deck], ['legion', 'archer', 'spear', 'caesar', 'scout']);
+  st.buildings.push({ id: 900, type: 'barracks', r: 9, c: 5, level: 1 });
+  assert.equal(G.cityBattle.playerSetup(st).deck.length, 5);
   assert.equal(p.startMana, 5);
   assert.deepEqual(JSON.parse(JSON.stringify(p.mods)), {});
 });
