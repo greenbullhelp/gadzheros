@@ -277,6 +277,21 @@ test('сховище: інша версія → резервна копія, н�
   assert.equal(G.city.restore(null, 7, 0).backup, null);
 });
 
+test('арт: кожен спрайт із конфігу має .webp і .png та розмір у manifest', () => {
+  const G = load(CITY), C = G.CITY;
+  const man = JSON.parse(readFileSync(join(root, 'assets/city/manifest.json'), 'utf8'));
+  const paths = [];
+  Object.values(C.BUILDINGS).forEach(b => paths.push(b.sprite.replace(C.SPRITE_DIR, '')));
+  Object.values(C.TILES).forEach(t => { paths.push(t.sprite + C.SPRITE_EXT); if (t.alt) paths.push(t.alt + C.SPRITE_EXT); });
+  for (const p of paths) {
+    assert.ok(p.endsWith('.webp'), p);
+    const png = p.replace(/\.webp$/, '.png');
+    assert.ok(man.sprites[png] && man.sprites[png].w > 0 && man.sprites[png].h > 0, 'manifest: ' + png);
+    readFileSync(join(root, C.SPRITE_DIR, p));
+    readFileSync(join(root, C.SPRITE_DIR, png));
+  }
+});
+
 test('бій не залежить від міста: золотий тест А з завантаженим містом', () => {
   const G = load([...CITY, ...BATTLE]);
   G.city.create(7, 0);

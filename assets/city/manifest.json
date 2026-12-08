@@ -1,0 +1,183 @@
+{
+  "anchor": "bottom-centre",
+  "sprites": {
+    "defense/crossbow_tower.png": {
+      "w": 404,
+      "h": 473
+    },
+    "defense/catapult.png": {
+      "w": 510,
+      "h": 494
+    },
+    "defense/archer_tower.png": {
+      "w": 364,
+      "h": 627
+    },
+    "buildings/town_hall.png": {
+      "w": 355,
+      "h": 311
+    },
+    "buildings/house.png": {
+      "w": 293,
+      "h": 249
+    },
+    "buildings/farm.png": {
+      "w": 365,
+      "h": 310
+    },
+    "buildings/coal_mine.png": {
+      "w": 392,
+      "h": 272
+    },
+    "buildings/gold_mine.png": {
+      "w": 372,
+      "h": 272
+    },
+    "buildings/forge.png": {
+      "w": 361,
+      "h": 307
+    },
+    "buildings/barracks.png": {
+      "w": 444,
+      "h": 280
+    },
+    "buildings/market.png": {
+      "w": 355,
+      "h": 256
+    },
+    "buildings/wall_segment.png": {
+      "w": 301,
+      "h": 222
+    },
+    "terrain/sheetB_tile_01.png": {
+      "w": 376,
+      "h": 293
+    },
+    "terrain/sheetB_tile_02.png": {
+      "w": 375,
+      "h": 298
+    },
+    "terrain/sheetB_tile_03.png": {
+      "w": 375,
+      "h": 294
+    },
+    "terrain/sheetB_tile_04.png": {
+      "w": 374,
+      "h": 299
+    },
+    "terrain/sheetB_tile_05.png": {
+      "w": 375,
+      "h": 293
+    },
+    "terrain/sheetB_tile_06.png": {
+      "w": 375,
+      "h": 293
+    },
+    "terrain/sheetB_tile_07.png": {
+      "w": 375,
+      "h": 293
+    },
+    "terrain/sheetB_tile_08.png": {
+      "w": 374,
+      "h": 291
+    },
+    "terrain/sheetA_tile_01.png": {
+      "w": 376,
+      "h": 295
+    },
+    "terrain/sheetA_tile_02.png": {
+      "w": 375,
+      "h": 303
+    },
+    "terrain/sheetA_tile_03.png": {
+      "w": 375,
+      "h": 300
+    },
+    "terrain/sheetA_tile_04.png": {
+      "w": 374,
+      "h": 301
+    },
+    "terrain/sheetA_tile_05.png": {
+      "w": 376,
+      "h": 293
+    },
+    "terrain/sheetA_tile_06.png": {
+      "w": 375,
+      "h": 295
+    },
+    "terrain/sheetA_tile_07.png": {
+      "w": 375,
+      "h": 292
+    },
+    "terrain/sheetA_tile_08.png": {
+      "w": 374,
+      "h": 293
+    },
+    "roads/roadriver_tile_01.png": {
+      "w": 376,
+      "h": 297
+    },
+    "roads/roadriver_tile_02.png": {
+      "w": 374,
+      "h": 293
+    },
+    "roads/roadriver_tile_03.png": {
+      "w": 374,
+      "h": 296
+    },
+    "roads/roadriver_tile_04.png": {
+      "w": 374,
+      "h": 292
+    },
+    "roads/roadriver_tile_05.png": {
+      "w": 375,
+      "h": 296
+    },
+    "roads/roadriver_tile_06.png": {
+      "w": 375,
+      "h": 295
+    },
+    "roads/roadriver_tile_07.png": {
+      "w": 375,
+      "h": 295
+    },
+    "roads/roadriver_tile_08.png": {
+      "w": 374,
+      "h": 295
+    },
+    "terrain/sheetC_tile_01.png": {
+      "w": 375,
+      "h": 314
+    },
+    "terrain/sheetC_tile_02.png": {
+      "w": 375,
+      "h": 288
+    },
+    "terrain/sheetC_tile_03.png": {
+      "w": 375,
+      "h": 302
+    },
+    "terrain/sheetC_tile_04.png": {
+      "w": 374,
+      "h": 288
+    },
+    "terrain/sheetC_tile_05.png": {
+      "w": 374,
+      "h": 287
+    },
+    "terrain/sheetC_tile_06.png": {
+      "w": 374,
+      "h": 287
+    },
+    "terrain/sheetC_tile_07.png": {
+      "w": 374,
+      "h": 287
+    },
+    "terrain/sheetC_tile_08.png": {
+      "w": 374,
+      "h": 287
+    }
+  },
+  "source": "Cut by Claude from the sheets provided by the owner on 2026-12-08 (green key removed).",
+  "webp": "Every PNG also has a .webp copy of the same size (quality 84); the game loads the .webp."
+}
