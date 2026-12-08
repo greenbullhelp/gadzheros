@@ -153,22 +153,27 @@
   // Геометрія спрайтів клітинок (виміряно з картинок): ширина 375, верхня грань 232, плита 55.
   C.TILE_ART = { width: 375, face: 232, slab: 55 };
 
-  // ── Карта (R1, R2) ──
+  // ── Карта (R1, R2; етап 2 — D1: 24 × 24) ──
+  // Усі координати рахуються від розміру: річка на 1/6 висоти, дорога посередині, ратуша на 2/3 висоти по центру,
+  // міська площа — квадрат (2·squareHalf + 1)² навколо ратуші, її зовнішнє кільце — стіна з одним проходом для дороги.
+  var S = 24, RIVER = Math.round(S / 6), ROAD = S / 2, HALL = [Math.round(S * 2 / 3), S / 2], SQ = 3;
   C.MAP = {
-    size: 12,
-    riverRow: 2,
-    roadCol: 6,
-    townHall: [8, 6],
-    square: { r0: 6, r1: 10, c0: 4, c1: 8 },   // 5×5 навколо ратуші; зовнішнє кільце — стіна
-    wallGap: [6, 6],                            // клітинка дороги в кільці — єдиний прохід
-    frameExceptions: [[2, 0], [2, 11], [0, 6]], // R1: вхід річки, вихід річки, вихід дороги
+    size: S,
+    riverRow: RIVER,                                                   // 4
+    roadCol: ROAD,                                                     // 12
+    townHall: HALL,                                                    // [16, 12]
+    squareHalf: SQ,                                                    // DRAFT: площа 7 × 7, кільце 24 клітинки (23 стіни)
+    square: { r0: HALL[0] - SQ, r1: HALL[0] + SQ, c0: HALL[1] - SQ, c1: HALL[1] + SQ },
+    wallGap: [HALL[0] - SQ, ROAD],                                     // дорога в кільці — єдиний прохід
+    frameExceptions: [[RIVER, 0], [RIVER, S - 1], [0, ROAD]],          // R1: вхід річки, вихід річки, вихід дороги
     maxTries: 50,
-    // Сіяне оздоблення (не змінює річку, дорогу й місто).
+    // Сіяне оздоблення (не змінює річку, дорогу й місто). DRAFT.
     decor: {
-      forestClumps: [3, 5], forestSize: [2, 5], forestMinDist: 4,
-      mountainClusters: [1, 2], mountainSize: [1, 3], mountainRows: [3, 4],
-      marsh: [2, 4], marshRows: [1, 3],
-      ruins: [1, 3], ruinsMinDist: 3,
+      forestClumps: [12, 18], forestSize: [2, 8], forestMinDist: 6,
+      mountainClusters: [3, 5], mountainSize: [2, 4], mountainRows: [RIVER + 1, RIVER + 2, RIVER + 3],
+      marsh: [6, 10], marshRows: [RIVER - 1, RIVER + 1],
+      ruins: [3, 6], ruinsMinDist: 5,
+      maxPocket: 12,   // відрізані ділянки до 12 клітинок заростають лісом
       altChance: 0.3
     }
   };

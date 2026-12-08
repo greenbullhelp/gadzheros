@@ -120,7 +120,7 @@ function freshCity(seed = 7, now = 0) {
 }
 // Перша вільна ділянка для типу будівлі (або null).
 function spot(G, s, type) {
-  for (let r = 0; r < 12; r++) for (let c = 0; c < 12; c++) {
+  for (let r = 0; r < 24; r++) for (let c = 0; c < 24; c++) {
     const chk = G.city.canBuild(s, type, r, c);
     if (chk.ok) return [r, c];
   }
@@ -128,13 +128,13 @@ function spot(G, s, type) {
 }
 function rich(s) { for (const k of Object.keys(s.stock)) s.stock[k] = 100000; }
 
-test('нове місто: ратуша на (8,6), 15 стін на кільці, (6,6) — прохід', () => {
+test('нове місто: ратуша на (16,12), 23 стіни на кільці 7×7, (13,12) — прохід', () => {
   const { G, s } = freshCity();
   const hall = G.city.townHall(s);
-  assert.deepEqual([hall.r, hall.c], [8, 6]);
+  assert.deepEqual([hall.r, hall.c], [16, 12]);
   const walls = G.city.walls(s);
-  assert.equal(walls.length, 15);
-  assert.ok(!walls.some(w => w.r === 6 && w.c === 6));
+  assert.equal(walls.length, 23);
+  assert.ok(!walls.some(w => w.r === 13 && w.c === 12));
   assert.ok(walls.every(w => G.city.isWallRing(w.r, w.c)));
 });
 
@@ -216,12 +216,12 @@ test('кузня: без вугілля не працює, рівень карт
 test('межі сітки: поза картою й на лісовій рамці будувати не можна', () => {
   const { G, s } = freshCity();
   rich(s);
-  for (const [r, c] of [[-1, 5], [5, -1], [12, 5], [5, 12], [1.5, 3], [NaN, 2]]) {
+  for (const [r, c] of [[-1, 5], [5, -1], [24, 5], [5, 24], [1.5, 3], [NaN, 2]]) {
     assert.equal(G.city.canBuild(s, 'house', r, c).ok, false, `${r},${c}`);
   }
   assert.match(G.city.canBuild(s, 'house', 0, 3).reason, /рамка/);
-  assert.equal(G.city.canBuild(s, 'house', 7, 4).ok, false);   // кільце стіни
-  assert.match(G.city.canBuild(s, 'house', 8, 6).reason, /ратуш/);
+  assert.equal(G.city.canBuild(s, 'house', 14, 9).ok, false);   // кільце стіни
+  assert.match(G.city.canBuild(s, 'house', 16, 12).reason, /ратуш/);
 });
 
 test('шахта стоїть лише поруч із горою', () => {
@@ -230,7 +230,7 @@ test('шахта стоїть лише поруч із горою', () => {
   const p = spot(G, s, 'coal_mine');
   assert.ok(p, 'на карті seed 7 є місце біля гори');
   assert.ok(G.city.nextToMountain(s, p[0], p[1]));
-    assert.match(G.city.canBuild(s, 'coal_mine', 5, 2).reason, /гор/);
+    assert.match(G.city.canBuild(s, 'coal_mine', 16, 10).reason, /гор/);
 });
 
 test('пошкодження стіни: HP не нижче 0, ремонт коштує ремесла, зламану стіну не покращити', () => {
@@ -252,15 +252,15 @@ test('пошкодження стіни: HP не нижче 0, ремонт ко
 test('набіг б\'є найближчу до входу цілу стіну, зламана — пропускається', () => {
   const { G, s } = freshCity();
   assert.equal(G.city.scheduleRaid(s, 1, [5, 5], 50).ok, false);      // не з краю
-  G.city.scheduleRaid(s, H, [11, 0], 400);
-  G.city.scheduleRaid(s, 2 * H, [11, 0], 50);
-  G.city.scheduleRaid(s, 3 * H, [0, 6], 10);
+  G.city.scheduleRaid(s, H, [23, 0], 400);
+  G.city.scheduleRaid(s, 2 * H, [23, 0], 50);
+  G.city.scheduleRaid(s, 3 * H, [0, 12], 10);
   assert.equal(G.city.processRaids(s, 0).length, 0);
   const log = G.city.processRaids(s, 3 * H);
   assert.deepEqual(JSON.parse(JSON.stringify(log.map(x => [x.target, x.destroyed]))), [
-    [[10, 4], true],      // найближча до (11,0)
-    [[9, 4], false],      // (10,4) зламано → наступна
-    [[6, 5], false]       // з півночі: (6,5) і (6,7) однаково далеко → менша колонка
+    [[19, 9], true],      // найближча до (23,0)
+    [[18, 9], false],     // (19,9) зламано → наступна
+    [[13, 11], false]     // з півночі: (13,11) і (13,13) однаково далеко → менша колонка
   ]);
   assert.equal(s.raids.length, 0);
   assert.equal(s.raidLog.length, 3);

@@ -90,6 +90,13 @@
       p = pick(function (r, c) { return hallDist(r, c) >= D.ruinsMinDist; });
       if (p) cells[p[0]][p[1]].t = 'ruins';
     }
+    // Невеликі відрізані «кишені» землі заростають лісом; великі лишаються — тоді перевірка відкине seed.
+    var seen = reach(map), pocket = [];
+    for (var pr = 1; pr < N - 1; pr++) for (var pc = 1; pc < N - 1; pc++) {
+      var pt = T[cells[pr][pc].t];
+      if (!seen[pr][pc] && (pt.buildable || pt.passable) && !pt.road) pocket.push([pr, pc]);
+    }
+    if (pocket.length <= D.maxPocket) pocket.forEach(function (q) { cells[q[0]][q[1]].t = 'forestA'; });
     // запасні варіанти малюнків
     for (var r = 0; r < N; r++) for (var c = 0; c < N; c++) cells[r][c].alt = !!T[cells[r][c].t].alt && rand() < D.altChance;
   }
@@ -138,7 +145,7 @@
       else if (C.FOREST_TILES.indexOf(t) < 0) err('дірка в рамці ' + r + ',' + c);
     }
 
-    // 3. річка — один неперервний шлях від (2,0) до (2,11)
+    // 3. річка — один неперервний шлях від західного до східного краю
     var river = followPath(map, [M.riverRow, 0], 'W', 'river', [M.riverRow, N - 1]);
     if (!river.ok) err('річка: ' + river.why);
     var riverCells = 0;
