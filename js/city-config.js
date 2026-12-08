@@ -93,8 +93,31 @@
   // Що можна звести через інтерфейс (ратушу й стіни ставить сама гра).
   C.BUILD_MENU = ['house', 'farm', 'coal_mine', 'gold_mine', 'forge', 'barracks', 'market', 'crossbow_tower', 'archer_tower', 'catapult'];
 
-  // ── Набіги (заготовка етапу 1) ──
-  C.RAID = { damage: 120 };   // DRAFT
+  // ── Набіги на місто (етап 1). D9: вимкнено прапорцем; код лишається. ──
+  C.RAID = { raidsEnabled: false, damage: 120 };   // DRAFT
+
+  // ── Бій із міста (D10, js/city-battle.js) ── усі числа DRAFT
+  C.BATTLE = {
+    // У якому порядку казарма відкриває картки (кількість — barracks.unlockedCards за рівнем).
+    unlockOrder: ['legion', 'archer', 'spear', 'caesar', 'scout', 'cavalry', 'ballista', 'ram'],
+    noBarracks: { unlockedCards: 4, startMana: 5 },   // місто без казарми
+    forgePerLevel: { hp: 0.08, atk: 0.08 }            // +8 % здоров'я й атаки за кожен рівень картки понад 1
+  };
+
+  // ── Табори ворогів (D8) ── усі числа DRAFT
+  C.CAMPS = {
+    intervalHours: 6,       // новий табір кожні 6 годин
+    max: 6,                 // не більше 6 на карті
+    initial: 2,             // скільки таборів у новому місті
+    minDistFromHall: 6,     // не ближче до ратуші (у клітинках, Чебишев)
+    // Рівень табору — за відстанню від ратуші: < near → 1, < far → 2, далі → 3.
+    levelDist: { near: 10, far: 15 },
+    levels: {
+      1: { deck: ['scout', 'spear', 'legion', 'archer'], strength: 0.85, loot: { gold: 60, food: 40 } },
+      2: { deck: ['scout', 'spear', 'legion', 'archer', 'cavalry', 'ballista'], strength: 1, loot: { gold: 120, crafts: 40, coal: 15 } },
+      3: { deck: ['scout', 'spear', 'legion', 'archer', 'cavalry', 'ballista', 'ram', 'chief'], strength: 1.1, loot: { gold: 220, crafts: 80, coal: 30 } }
+    }
+  };
 
   // ── Клітинки карти ──
   // Сторони клітинки: N — верхня права грань ромба, E — нижня права, S — нижня ліва, W — верхня ліва.

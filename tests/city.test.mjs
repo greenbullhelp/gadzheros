@@ -292,6 +292,54 @@ test('арт: кожен спрайт із конфігу має .webp і .png �
   }
 });
 
+// ── Перехідник «місто → бій» (D10) ──
+const CITY_BATTLE = [...BATTLE, 'js/city-config.js', 'js/city-map.js', 'js/city.js', 'js/city-battle.js'];
+function bonusCity(G) {
+  const st = G.city.create(7, 0);
+  st.buildings.push({ id: 900, type: 'barracks', r: 9, c: 5, level: 3 });
+  st.buildings.push({ id: 901, type: 'forge', r: 9, c: 7, level: 3 });
+  st.cardLevels = { legion: 3, archer: 2, caesar: 2 };
+  return st;
+}
+
+test('перехідник: без казарми — 4 картки й мана 5, без множників', () => {
+  const G = load(CITY_BATTLE);
+  const p = G.cityBattle.playerSetup(G.city.create(7, 0));
+  assert.deepEqual([...p.deck], ['legion', 'archer', 'spear', 'caesar']);
+  assert.equal(p.startMana, 5);
+  assert.deepEqual(JSON.parse(JSON.stringify(p.mods)), {});
+});
+
+test('перехідник: казарма рів. 3 і кузня — 6 карток, мана 6, +8 % за рівень картки', () => {
+  const G = load(CITY_BATTLE);
+  const p = G.cityBattle.playerSetup(bonusCity(G));
+  assert.deepEqual([...p.deck], ['legion', 'archer', 'spear', 'caesar', 'scout', 'cavalry']);
+  assert.equal(p.startMana, 6);
+  assert.deepEqual(JSON.parse(JSON.stringify(p.mods)), { legion: { hp: 1.16, atk: 1.16 }, archer: { hp: 1.08, atk: 1.08 }, caesar: { hp: 1.08, atk: 1.08 } });
+});
+
+test('перехідник: табори рівнів 1–3 дають свою колоду й силу; стартова мана виставляється', () => {
+  const G = load(CITY_BATTLE);
+  assert.deepEqual([...G.cityBattle.enemySetup(1).deck], ['scout', 'spear', 'legion', 'archer']);
+  assert.equal(G.cityBattle.enemySetup(1).mods.legion.atk, 0.85);
+  assert.deepEqual(JSON.parse(JSON.stringify(G.cityBattle.enemySetup(2).mods)), {});
+  assert.ok(G.cityBattle.enemySetup(3).deck.includes('chief'));
+  const s = G.cityBattle.start(G.cityBattle.options(bonusCity(G), 2, 1));
+  assert.equal(s.sides[0].mana, 6);
+  assert.equal(s.sides[0].hand.length + s.sides[0].queue.length, 6);
+});
+
+test('рушій: множники mods змінюють лише свою сторону', () => {
+  const G = load(BATTLE);
+  const s = G.createGame({ seed: 3, bot: false, mods: [{ legion: { hp: 1.5, atk: 2 } }, {}] });
+  s.sides[0].hand[0] = 'legion'; s.sides[1].hand[0] = 'legion';
+  s.sides[0].mana = s.sides[1].mana = 10;
+  assert.ok(G.play(s, 0, 0, 0)); assert.ok(G.play(s, 1, 0, 0));
+  const [a, b] = s.units;
+  assert.equal(a.maxHp, 900); assert.equal(a.atkMul, 2);
+  assert.equal(b.maxHp, 600); assert.equal(b.atkMul, 1);
+});
+
 test('бій не залежить від міста: золотий тест А з завантаженим містом', () => {
   const G = load([...CITY, ...BATTLE]);
   G.city.create(7, 0);
