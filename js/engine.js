@@ -80,7 +80,8 @@
       time: 0, over: false, winner: null, reason: '', rand: rand, nextId: 1,
       sides: [makeSide(opt.playerDeck || G.DECKS.player, rand), makeSide(opt.botDeck || G.DECKS.bot, rand)],
       towers: [], units: [], fx: [],
-      useBot: opt.bot !== false, botTimer: 0, tutorial: !!opt.tutorial
+      useBot: opt.bot !== false, botTimer: 0, tutorial: !!opt.tutorial,
+      mods: opt.mods || null   // необов'язково: [{картка: {hp, atk}}, {…}] — множники сили для кожної сторони
     };
     if (s.tutorial) s.sides[1].rate = R.tutorialBotRate;
     for (var side = 0; side < 2; side++) {
@@ -133,10 +134,10 @@
     sd.played++;
     sd.queue.push(key);
     sd.hand[idx] = sd.queue.shift();
-    var id = s.nextId++;
+    var id = s.nextId++, m = s.mods && s.mods[side] && s.mods[side][key] || null, hp = m && m.hp ? Math.round(c.hp * m.hp) : c.hp;
     s.units.push({
       id: id, key: key, side: side, lane: lane, x: x,
-      hp: c.hp, maxHp: c.hp, timer: 0.4, hit: 0,
+      hp: hp, maxHp: hp, timer: 0.4, hit: 0, atkMul: m && m.atk || 1,
       commander: !!c.commander, offset: ((id * 37) % 7 - 3) / 3
     });
     return true;
@@ -202,7 +203,7 @@
       var towerInReach = tw && tw.hp > 0 && Math.abs(tw.x - u.x) <= c.range + R.towerReach;
       if (foe || towerInReach) {
         if (u.timer <= 0) {
-          var dmg = c.atk * auraBonus(s, u);
+          var dmg = c.atk * (u.atkMul || 1) * auraBonus(s, u);
           if (foe) {
             if (c.bonusVs && foe.key === c.bonusVs) dmg *= c.bonus;
             G.damageTo(s, foe, dmg);
