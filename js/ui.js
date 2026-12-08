@@ -73,7 +73,7 @@
   }
 
   function show(id) {
-    ['scr-main', 'scr-shop', 'scr-battle'].forEach(function (x) { $(x).classList.toggle('on', x === id); });
+    ['scr-main', 'scr-shop', 'scr-battle', 'scr-city'].forEach(function (x) { $(x).classList.toggle('on', x === id); });
     if (id === 'scr-shop') layoutShop();
     G.music.use(id === 'scr-battle' ? 'battle' : 'menu');
   }
@@ -248,6 +248,9 @@
       }, 120);
     });
   }
+
+  // Хук для шару міста: місто відкриває свій екран і запускає бій без змін у самому бою.
+  G.ui = { show: show, startBattle: startBattle };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })(globalThis.GJ = globalThis.GJ || {});

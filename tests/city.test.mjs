@@ -1,0 +1,302 @@
+// Тести шару міста GADJEROS. Запуск: node tests/city.test.mjs (Node 18+, без сторонніх пакетів).
+// Перший тест — «золотий»: бій з фіксованим seed має закінчуватися точно так, як до появи міста.
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+
+function load(files) {
+  const ctx = vm.createContext({ console, Math, Date });
+  for (const f of files) vm.runInContext(readFileSync(join(root, f), 'utf8'), ctx, { filename: f });
+  return ctx.GJ;
+}
+const BATTLE = ['js/data.js', 'js/engine.js', 'js/bot.js'];
+
+let passed = 0, failed = 0;
+function test(name, fn) {
+  try { fn(); passed++; console.log('  ok  ' + name); }
+  catch (e) { failed++; console.log('  FAIL ' + name + '\n       ' + (e && e.stack || e)); }
+}
+
+console.log('GADJEROS: тести міста');
+
+// ── Золотий тест ──
+function battleSnapshot(G, opt, playerBot) {
+  const s = G.createGame(opt);
+  let t = 0;
+  while (!s.over && t < 4000) {
+    if (playerBot && t % 20 === 0) G.botThink(s, 0);
+    G.step(s, 0.05);
+    t++;
+  }
+  return JSON.parse(JSON.stringify({
+    time: +s.time.toFixed(2), winner: s.winner, reason: s.reason,
+    towers: s.towers.map(x => Math.round(x.hp)),
+    units: s.units.map(u => `${u.side}:${u.key}:${u.lane}:${u.x.toFixed(3)}:${Math.round(u.hp)}`),
+    played: s.sides.map(x => x.played), mana: s.sides.map(x => +x.mana.toFixed(3)), hands: s.sides.map(x => x.hand.join(','))
+  }));
+}
+
+const GOLDEN_A = {
+    "time": 180,
+    "winner": 1,
+    "reason": "Час вийшов: ворожі вежі міцніші",
+    "towers": [
+      1555,
+      2000,
+      2000,
+      1680
+    ],
+    "units": [
+      "1:archer:1:9.200:135",
+      "1:scout:1:9.930:70",
+      "1:cavalry:1:6.370:300",
+      "1:archer:0:10.000:250",
+      "1:legion:0:5.950:300",
+      "1:scout:0:5.960:90",
+      "1:spear:0:6.770:300",
+      "0:archer:1:4.200:200",
+      "0:legion:0:5.000:455"
+    ],
+    "played": [
+      47,
+      47
+    ],
+    "mana": [
+      2,
+      5
+    ],
+    "hands": [
+      "ram,spear,caesar,ballista",
+      "chief,ram,ballista,cavalry"
+    ]
+  };
+const GOLDEN_B = {
+    "time": 65,
+    "winner": 1,
+    "reason": "Вашу верхню вежу зруйновано",
+    "towers": [
+      0,
+      1850,
+      2000,
+      2000
+    ],
+    "units": [
+      "1:archer:0:7.300:150",
+      "1:cavalry:0:8.060:500"
+    ],
+    "played": [
+      0,
+      9
+    ],
+    "mana": [
+      10,
+      4.75
+    ],
+    "hands": [
+      "ram,cavalry,archer,ballista",
+      "ram,legion,ballista,chief"
+    ]
+  };
+
+test('золотий тест А: бот проти бота, seed 5, кінцевий стан незмінний', () => {
+  assert.deepEqual(battleSnapshot(load(BATTLE), { seed: 5 }, true), GOLDEN_A);
+});
+
+test('золотий тест Б: навчальний бій, seed 20261208, гравець не діє', () => {
+  assert.deepEqual(battleSnapshot(load(BATTLE), { seed: 20261208, tutorial: true }, false), GOLDEN_B);
+});
+
+
+// ── Логіка міста ──
+const CITY = ['js/city-config.js', 'js/city-map.js', 'js/city.js'];
+const H = 3600000;
+function freshCity(seed = 7, now = 0) {
+  const G = load(CITY);
+  return { G, s: G.city.create(seed, now) };
+}
+// Перша вільна ділянка для типу будівлі (або null).
+function spot(G, s, type) {
+  for (let r = 0; r < 12; r++) for (let c = 0; c < 12; c++) {
+    const chk = G.city.canBuild(s, type, r, c);
+    if (chk.ok) return [r, c];
+  }
+  return null;
+}
+function rich(s) { for (const k of Object.keys(s.stock)) s.stock[k] = 100000; }
+
+test('нове місто: ратуша на (8,6), 15 стін на кільці, (6,6) — прохід', () => {
+  const { G, s } = freshCity();
+  const hall = G.city.townHall(s);
+  assert.deepEqual([hall.r, hall.c], [8, 6]);
+  const walls = G.city.walls(s);
+  assert.equal(walls.length, 15);
+  assert.ok(!walls.some(w => w.r === 6 && w.c === 6));
+  assert.ok(walls.every(w => G.city.isWallRing(w.r, w.c)));
+});
+
+test('виробництво: 12,5 за годину на рівні 1, швидкість = місткість / 8 год на кожному рівні', () => {
+  const { G, s } = freshCity();
+  const [r, c] = spot(G, s, 'farm');
+  const farm = G.city.build(s, 'farm', r, c, 0).building;
+  assert.equal(G.city.stored(farm, 2 * H), 25);
+  [100, 130, 170, 210, 280].forEach((cap, i) => {
+    assert.equal(G.city.capacity(i + 1), cap);
+    assert.equal(G.city.ratePerHour(i + 1), cap / 8);
+  });
+});
+
+test('межа місткості: сховище не росте понад місткість', () => {
+  const { G, s } = freshCity();
+  const [r, c] = spot(G, s, 'farm');
+  const farm = G.city.build(s, 'farm', r, c, 0).building;
+  assert.equal(G.city.stored(farm, 8 * H), 100);
+  assert.equal(G.city.stored(farm, 100 * H), 100);
+});
+
+test('розрив 8 годин: виробництво триває, поки гри немає (через збереження)', () => {
+  const { G, s } = freshCity();
+  const [r, c] = spot(G, s, 'farm');
+  G.city.build(s, 'farm', r, c, 0);
+  const food0 = s.stock.food;
+  const raw = G.city.serialize(s);
+  const back = G.city.restore(raw, 7, 8 * H);
+  assert.equal(back.fresh, false);
+  const got = G.city.collect(back.state, 8 * H);
+  assert.equal(got.food, 100);
+  assert.equal(back.state.stock.food, food0 + 100);
+});
+
+test('збір: цілі одиниці йдуть у запас, дробова частина лишається', () => {
+  const { G, s } = freshCity();
+  const [r, c] = spot(G, s, 'farm');
+  const farm = G.city.build(s, 'farm', r, c, 0).building;
+  const food0 = s.stock.food;
+  const got = G.city.collect(s, 0.5 * H, farm.id);   // 6,25
+  assert.equal(got.food, 6);
+  assert.equal(s.stock.food, food0 + 6);
+  assert.ok(Math.abs(G.city.stored(farm, 0.5 * H) - 0.25) < 1e-9);
+  assert.ok(Math.abs(G.city.stored(farm, 1 * H) - 6.5) < 1e-9);
+});
+
+test('рівень будівлі не вищий за рівень ратуші', () => {
+  const { G, s } = freshCity();
+  rich(s);
+  const [r, c] = spot(G, s, 'farm');
+  const farm = G.city.build(s, 'farm', r, c, 0).building;
+  const no = G.city.canUpgrade(s, farm.id);
+  assert.equal(no.ok, false);
+  assert.match(no.reason, /ратушу/);
+  assert.equal(G.city.upgrade(s, G.city.townHall(s).id, 0).ok, true);
+  assert.equal(G.city.upgrade(s, farm.id, 0).ok, true);
+  assert.equal(farm.level, 2);
+  assert.equal(G.city.canUpgrade(s, farm.id).ok, false);
+});
+
+test('кузня: без вугілля не працює, рівень картки ≤ рівню кузні', () => {
+  const { G, s } = freshCity();
+  rich(s);
+  assert.equal(G.city.canForge(s, 'legion').ok, false);
+  const [r, c] = spot(G, s, 'forge');
+  const forge = G.city.build(s, 'forge', r, c, 0).building;
+  assert.match(G.city.canForge(s, 'legion').reason, /рівня 2/);
+  G.city.upgrade(s, G.city.townHall(s).id, 0);
+  G.city.upgrade(s, forge.id, 0);
+  s.stock.coal = 0;
+  assert.equal(G.city.canForge(s, 'legion').reason, 'Без вугілля кузня не працює');
+  s.stock.coal = 15;
+  assert.equal(G.city.forgeCard(s, 'legion').ok, true);
+  assert.equal(G.city.cardLevel(s, 'legion'), 2);
+  assert.equal(s.stock.coal, 0);
+});
+
+test('межі сітки: поза картою й на лісовій рамці будувати не можна', () => {
+  const { G, s } = freshCity();
+  rich(s);
+  for (const [r, c] of [[-1, 5], [5, -1], [12, 5], [5, 12], [1.5, 3], [NaN, 2]]) {
+    assert.equal(G.city.canBuild(s, 'house', r, c).ok, false, `${r},${c}`);
+  }
+  assert.match(G.city.canBuild(s, 'house', 0, 3).reason, /рамка/);
+  assert.equal(G.city.canBuild(s, 'house', 7, 4).ok, false);   // кільце стіни
+  assert.match(G.city.canBuild(s, 'house', 8, 6).reason, /ратуш/);
+});
+
+test('шахта стоїть лише поруч із горою', () => {
+  const { G, s } = freshCity();
+  rich(s);
+  const p = spot(G, s, 'coal_mine');
+  assert.ok(p, 'на карті seed 7 є місце біля гори');
+  assert.ok(G.city.nextToMountain(s, p[0], p[1]));
+    assert.match(G.city.canBuild(s, 'coal_mine', 5, 2).reason, /гор/);
+});
+
+test('пошкодження стіни: HP не нижче 0, ремонт коштує ремесла, зламану стіну не покращити', () => {
+  const { G, s } = freshCity();
+  const w = G.city.walls(s)[0];
+  assert.equal(w.hp, 300);
+  G.city.damageWall(w, 120);
+  assert.equal(w.hp, 180);
+  assert.deepEqual({ ...G.city.repairCost(w) }, { crafts: 12 });
+  G.city.damageWall(w, 1000);
+  assert.equal(w.hp, 0);
+  rich(s);
+  G.city.upgrade(s, G.city.townHall(s).id, 0);
+  assert.equal(G.city.canUpgrade(s, w.id).reason, 'Спершу полагодьте стіну');
+  assert.equal(G.city.repairWall(s, w.id).ok, true);
+  assert.equal(w.hp, 300);
+});
+
+test('набіг б\'є найближчу до входу цілу стіну, зламана — пропускається', () => {
+  const { G, s } = freshCity();
+  assert.equal(G.city.scheduleRaid(s, 1, [5, 5], 50).ok, false);      // не з краю
+  G.city.scheduleRaid(s, H, [11, 0], 400);
+  G.city.scheduleRaid(s, 2 * H, [11, 0], 50);
+  G.city.scheduleRaid(s, 3 * H, [0, 6], 10);
+  assert.equal(G.city.processRaids(s, 0).length, 0);
+  const log = G.city.processRaids(s, 3 * H);
+  assert.deepEqual(JSON.parse(JSON.stringify(log.map(x => [x.target, x.destroyed]))), [
+    [[10, 4], true],      // найближча до (11,0)
+    [[9, 4], false],      // (10,4) зламано → наступна
+    [[6, 5], false]       // з півночі: (6,5) і (6,7) однаково далеко → менша колонка
+  ]);
+  assert.equal(s.raids.length, 0);
+  assert.equal(s.raidLog.length, 3);
+});
+
+test('сховище: інша версія → резервна копія, нічого не видаляється', () => {
+  const { G } = freshCity();
+  const old = JSON.stringify({ version: 0, stock: { gold: 9 } });
+  const res = G.city.restore(old, 7, 0);
+  assert.equal(res.backup.key, 'gadzheros_city_backup_v0');
+  assert.equal(res.backup.value, old);
+  assert.equal(res.fresh, true);
+  assert.equal(G.city.restore('{зіпсовано', 7, 0).backup.key, 'gadzheros_city_backup_vunknown');
+  assert.equal(G.city.restore(null, 7, 0).backup, null);
+});
+
+test('арт: кожен спрайт із конфігу має .webp і .png та розмір у manifest', () => {
+  const G = load(CITY), C = G.CITY;
+  const man = JSON.parse(readFileSync(join(root, 'assets/city/manifest.json'), 'utf8'));
+  const paths = [];
+  Object.values(C.BUILDINGS).forEach(b => paths.push(b.sprite.replace(C.SPRITE_DIR, '')));
+  Object.values(C.TILES).forEach(t => { paths.push(t.sprite + C.SPRITE_EXT); if (t.alt) paths.push(t.alt + C.SPRITE_EXT); });
+  for (const p of paths) {
+    assert.ok(p.endsWith('.webp'), p);
+    const png = p.replace(/\.webp$/, '.png');
+    assert.ok(man.sprites[png] && man.sprites[png].w > 0 && man.sprites[png].h > 0, 'manifest: ' + png);
+    readFileSync(join(root, C.SPRITE_DIR, p));
+    readFileSync(join(root, C.SPRITE_DIR, png));
+  }
+});
+
+test('бій не залежить від міста: золотий тест А з завантаженим містом', () => {
+  const G = load([...CITY, ...BATTLE]);
+  G.city.create(7, 0);
+  assert.deepEqual(battleSnapshot(G, { seed: 5 }, true), GOLDEN_A);
+});
+
+console.log(`\n${passed} пройдено, ${failed} провалено`);
+if (failed) process.exit(1);
