@@ -6,7 +6,7 @@
   var C = G.CITY = {};
 
   C.STORAGE_KEY = 'gadzheros_city';
-  C.VERSION = 2;   // етап 2: карта 24 × 24, туман, загони, табори
+  C.VERSION = 3;   // «Жива планета»: карта 96 × 96 (етап 2 — 24 × 24, версія 2)
   C.BACKUP_PREFIX = 'gadzheros_city_backup_v';
 
   C.RESOURCES = ['food', 'crafts', 'gold', 'coal'];
@@ -121,9 +121,9 @@
     intervalHours: 6,       // новий табір кожні 6 годин
     max: 6,                 // не більше 6 на карті
     initial: 2,             // скільки таборів у новому місті
-    minDistFromHall: 6,     // не ближче до ратуші (у клітинках, Чебишев)
+    minDistFromHall: 8,     // не ближче до ратуші (у клітинках, Чебишев)
     // Рівень табору — за відстанню від ратуші: < near → 1, < far → 2, далі → 3.
-    levelDist: { near: 10, far: 15 },
+    levelDist: { near: 22, far: 44 },
     levels: {
       1: { deck: ['scout', 'spear', 'legion', 'archer'], strength: 0.85, loot: { gold: 60, food: 40 } },
       2: { deck: ['scout', 'spear', 'legion', 'archer', 'cavalry', 'ballista'], strength: 1, loot: { gold: 120, crafts: 40, coal: 15 } },
@@ -131,62 +131,82 @@
     }
   };
 
-  // ── Клітинки карти ──
+  // ── Клітинки карти «Жива планета» ──
   // Сторони клітинки: N — верхня права грань ромба, E — нижня права, S — нижня ліва, W — верхня ліва.
-  // Ряд r росте вниз-ліворуч, колонка c — вниз-праворуч (ізометрія).
-  // Краї: land / road / river / water. Таблиця прочитана з картинок (див. PR).
-  var LAND = { N: 'land', E: 'land', S: 'land', W: 'land' };
-  var WATER = { N: 'water', E: 'water', S: 'water', W: 'water' };
+  // Ряд r росте вниз-ліворуч (S), колонка c — вниз-праворуч (E).
+  // art — варіанти малюнка; f: true — малюнок віддзеркалено по горизонталі (N ↔ W, E ↔ S). Так одна клітинка дороги
+  // чи річки дає обидва напрямки; арт не повертається й не перемальовується. Напрямки перевірено на складених малюнках.
+  function a(list) { return list.map(function (x) { var p = x.split('|'); return { s: p[0], f: p[1] === 'f' }; }); }
+  // Клітинки без напрямку (трава, ліс, гори…) мають ще й віддзеркалені варіанти — більше різноманіття без нового арту.
+  function am(list) { return a(list.concat(list.map(function (x) { return x + '|f'; }))); }
+  var GRASS = am(['terrain/sheetA_tile_05', 'terrain/sheetB_tile_05']);
   C.TILES = {
-    ground:      { name: 'Відкрита земля', sprite: 'terrain/sheetB_tile_05', alt: 'terrain/sheetA_tile_05', edges: LAND, buildable: true,  passable: true },
-    ruins:       { name: 'Руїни',          sprite: 'terrain/sheetB_tile_06', alt: 'terrain/sheetA_tile_06', edges: LAND, buildable: true,  passable: true },
-    forestA:     { name: 'Ліс',            sprite: 'terrain/sheetB_tile_02', alt: 'terrain/sheetA_tile_02', edges: LAND, blocking: true },
-    forestB:     { name: 'Ліс',            sprite: 'terrain/sheetB_tile_03', alt: 'terrain/sheetA_tile_03', edges: LAND, blocking: true },
-    mountain:    { name: 'Гора',           sprite: 'terrain/sheetB_tile_04', alt: 'terrain/sheetA_tile_04', edges: LAND, blocking: true },
-    marsh:       { name: 'Болото',         sprite: 'terrain/sheetB_tile_08', alt: 'terrain/sheetA_tile_08', edges: LAND, passable: true },
-    shoal:       { name: 'Мілина',         sprite: 'terrain/sheetB_tile_07', alt: 'terrain/sheetA_tile_07', edges: WATER, water: true },
-    // Прямий берег є лише в наборі доріг/річки: вода вздовж грані E. На кутах N і S вода заходить трохи на грань.
-    shore:       { name: 'Берег',          sprite: 'roads/roadriver_tile_07', alt: 'roads/roadriver_tile_08',
-                   edges: { N: 'land', E: 'water', S: 'land', W: 'land' }, water: true },
-    // R5: береговий кут вимкнено — дефект стикування країв. Генератор його ніколи не ставить.
-    shoreCorner: { name: 'Береговий кут',  sprite: 'terrain/sheetB_tile_01', alt: 'terrain/sheetA_tile_01', edges: LAND, disabled: true },
-    roadStraight:{ name: 'Дорога',         sprite: 'roads/roadriver_tile_01', edges: { N: 'road', E: 'land', S: 'road', W: 'land' }, passable: true, road: true },
-    roadCorner:  { name: 'Поворот дороги', sprite: 'roads/roadriver_tile_02', edges: { N: 'land', E: 'road', S: 'road', W: 'land' }, passable: true, road: true,
-                   note: 'на малюнку дорога виходить біля правої вершини, а не по центру грані E' },
-    crossroads:  { name: 'Перехрестя',     sprite: 'roads/roadriver_tile_03', edges: { N: 'road', E: 'road', S: 'road', W: 'road' }, passable: true, road: true },
-    river:       { name: 'Річка',          sprite: 'roads/roadriver_tile_04', edges: { N: 'land', E: 'river', S: 'land', W: 'river' }, water: true, river: true },
-    riverBend:   { name: 'Вигин річки',    sprite: 'roads/roadriver_tile_05', edges: { N: 'river', E: 'land', S: 'river', W: 'land' }, water: true, river: true },
-    bridge:      { name: 'Міст',           sprite: 'roads/roadriver_tile_06', edges: { N: 'road', E: 'river', S: 'road', W: 'river' }, passable: true, road: true, river: true }
+    grass:      { name: 'Трава',            art: GRASS, buildable: true, passable: true },
+    meadow:     { name: 'Луг зі ставком',   art: am(['terrain/sheetA_tile_01', 'terrain/sheetB_tile_01']), buildable: true, passable: true },
+    pathGrass:  { name: 'Трава зі стежкою', art: am(['terrain/sheetC_tile_02']), buildable: true, passable: true },
+    farm:       { name: 'Рілля',            art: am(['terrain/sheetC_tile_06']), buildable: true, passable: true },
+    hill:       { name: 'Пагорб',           art: am(['terrain/sheetC_tile_07']), buildable: true, passable: true },
+    // Ліс прохідний; будівля замінює дерево на цій клітинці (forest).
+    forest:     { name: 'Ліс',              art: am(['terrain/sheetA_tile_02', 'terrain/sheetA_tile_03', 'terrain/sheetB_tile_02', 'terrain/sheetB_tile_03']),
+                  buildable: true, passable: true, forest: true },
+    forestEdge: { name: 'Узлісся',          art: am(['terrain/sheetC_tile_01']), buildable: true, passable: true, forest: true },
+    mountain:   { name: 'Гора',             art: am(['terrain/sheetA_tile_04', 'terrain/sheetB_tile_04']), blocking: true, mountain: true },
+    peak:       { name: 'Сніжна вершина',   art: am(['terrain/sheetC_tile_03']), blocking: true, mountain: true },
+    marsh:      { name: 'Болото',           art: am(['terrain/sheetA_tile_08', 'terrain/sheetB_tile_08']), passable: true },
+    // Озеро: мілина в центрі, верхній кут — вода з берегом (C04), задні сторони — піщаний берег, довкола болото.
+    lake:       { name: 'Мілина озера',     art: am(['terrain/sheetA_tile_07', 'terrain/sheetB_tile_07']), water: true, lake: true },
+    lakeCorner: { name: 'Озеро',            art: a(['terrain/sheetC_tile_04']), water: true, lake: true },
+    // Піщаний берег і пляж: вода вздовж грані E (без віддзеркалення) або S (віддзеркалено).
+    shoreE:     { name: 'Береговий пісок',  art: a(['roads/roadriver_tile_07', 'roads/roadriver_tile_08', 'terrain/sheetC_tile_08']), buildable: true, passable: true, shore: true },
+    shoreS:     { name: 'Береговий пісок',  art: a(['roads/roadriver_tile_07|f', 'roads/roadriver_tile_08|f', 'terrain/sheetC_tile_08|f']), buildable: true, passable: true, shore: true },
+    // Річка: пряма за течією і вигини (кут N–E та, віддзеркалено, W–S).
+    riverNS:    { name: 'Річка',            art: a(['roads/roadriver_tile_04|f']), water: true, river: true },
+    riverEW:    { name: 'Річка',            art: a(['roads/roadriver_tile_04']), water: true, river: true },
+    riverNE:    { name: 'Вигин річки',      art: a(['roads/roadriver_tile_05']), water: true, river: true },
+    riverWS:    { name: 'Вигин річки',      art: a(['roads/roadriver_tile_05|f']), water: true, river: true },
+    bridgeNS:   { name: 'Кам\'яний міст',   art: a(['roads/roadriver_tile_06']), passable: true, road: true, bridge: true },
+    bridgeEW:   { name: 'Кам\'яний міст',   art: a(['roads/roadriver_tile_06|f']), passable: true, road: true, bridge: true },
+    roadNS:     { name: 'Дорога',           art: a(['roads/roadriver_tile_01']), passable: true, road: true },
+    roadEW:     { name: 'Дорога',           art: a(['roads/roadriver_tile_01|f']), passable: true, road: true },
+    roadCorner: { name: 'Поворот дороги',   art: a(['roads/roadriver_tile_02', 'roads/roadriver_tile_02|f']), passable: true, road: true },   // кут E–S
+    crossroads: { name: 'Перехрестя',       art: a(['roads/roadriver_tile_03']), passable: true, road: true },
+    cobbleNS:   { name: 'Бруківка',         art: a(['terrain/sheetC_tile_05']), passable: true, road: true },
+    cobbleEW:   { name: 'Бруківка',         art: a(['terrain/sheetC_tile_05|f']), passable: true, road: true },
+    ruinsFire:  { name: 'Руїни з вогнищем', art: a(['terrain/sheetA_tile_06']), passable: true, ruins: true },
+    ruinsArch:  { name: 'Руїни з аркою',    art: a(['terrain/sheetB_tile_06']), passable: true, ruins: true }
   };
-  C.FOREST_TILES = ['forestA', 'forestB'];
   C.SPRITE_DIR = 'assets/city/';
   C.SPRITE_EXT = '.webp';
 
   // Геометрія спрайтів клітинок (виміряно з картинок): ширина 375, верхня грань 232, плита 55.
   C.TILE_ART = { width: 375, face: 232, slab: 55 };
 
-  // ── Карта (R1, R2; етап 2 — D1: 24 × 24) ──
-  // Усі координати рахуються від розміру: річка на 1/6 висоти, дорога посередині, ратуша на 2/3 висоти по центру,
-  // міська площа — квадрат (2·squareHalf + 1)² навколо ратуші, її зовнішнє кільце — стіна з одним проходом для дороги.
-  var S = 24, RIVER = Math.round(S / 6), ROAD = S / 2, HALL = [Math.round(S * 2 / 3), S / 2], SQ = 3;
+  // ── Карта «Жива планета» 96 × 96 (js/planet-map.js) ──
+  // Місто — у нижньому лівому куті; ворота міста (прохід у стіні) — вхід на карту, від них на північ іде головна дорога.
+  var S = 96, ROAD = 18, HALL = [85, ROAD], SQ = 3;
   C.MAP = {
     size: S,
-    riverRow: RIVER,                                                   // 4
-    roadCol: ROAD,                                                     // 12
-    townHall: HALL,                                                    // [16, 12]
-    squareHalf: SQ,                                                    // DRAFT: площа 7 × 7, кільце 24 клітинки (23 стіни)
+    roadCol: ROAD,
+    townHall: HALL,
+    squareHalf: SQ,                                                    // площа 7 × 7, кільце — стіна
     square: { r0: HALL[0] - SQ, r1: HALL[0] + SQ, c0: HALL[1] - SQ, c1: HALL[1] + SQ },
-    wallGap: [HALL[0] - SQ, ROAD],                                     // дорога в кільці — єдиний прохід
-    frameExceptions: [[RIVER, 0], [RIVER, S - 1], [0, ROAD]],          // R1: вхід річки, вихід річки, вихід дороги
-    maxTries: 50,
-    // Сіяне оздоблення (не змінює річку, дорогу й місто). DRAFT.
-    decor: {
-      forestClumps: [12, 18], forestSize: [2, 8], forestMinDist: 6,
-      mountainClusters: [3, 5], mountainSize: [2, 4], mountainRows: [RIVER + 1, RIVER + 2, RIVER + 3],
-      marsh: [6, 10], marshRows: [RIVER - 1, RIVER + 1],
-      ruins: [3, 6], ruinsMinDist: 5,
-      maxPocket: 12,   // відрізані ділянки до 12 клітинок заростають лісом
-      altChance: 0.3
+    wallGap: [HALL[0] - SQ, ROAD],                                     // ворота: дорога в кільці — єдиний прохід
+    entrance: [HALL[0] - SQ, ROAD],
+    // Параметри генерації. DRAFT.
+    planet: {
+      forestRing: [4, 6],          // товщина лісового кільця вздовж краю
+      roadRows: [[12, 16], [28, 32], [44, 48], [59, 63], [73, 76]],   // рядки доріг на схід (кожна — міст через річку)
+      westArm: [3, 5],             // коротка гілка на захід від головної дороги (до руїн чи стежки)
+      eastTail: [8, 18],           // наскільки гілка заходить за річку, перш ніж стати стежкою
+      riverStart: [36, 44],        // колонка, де річка входить з верхнього краю (r = 0)
+      riverEnd: [62, 70],          // колонка, де виходить на нижньому краї
+      riverJogs: [11, 15],         // скільки разів річка звертає на схід
+      mountains: [2, 3],           // скупчення гір
+      mountainRadius: [3, 5],
+      lake: { rows: [4, 5], cols: [5, 7] },
+      forestWet: 0.7,              // вологість, вище якої ростуть лісові плями
+      farmDry: 0.22, farmLow: 0.5, // рілля: сухо й низько
+      meadow: 0.025, pathGrass: 0.035
     }
   };
 })(globalThis.GJ = globalThis.GJ || {});

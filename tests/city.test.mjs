@@ -112,7 +112,7 @@ test('золотий тест Б: навчальний бій, seed 20261208, г
 
 
 // ── Логіка міста ──
-const CITY = ['js/city-config.js', 'js/city-map.js', 'js/city.js', 'js/city-world.js'];
+const CITY = ['js/city-config.js', 'js/planet-map.js', 'js/city-map.js', 'js/city.js', 'js/city-world.js'];
 const H = 3600000;
 function freshCity(seed = 7, now = 0) {
   const G = load(CITY);
@@ -120,7 +120,8 @@ function freshCity(seed = 7, now = 0) {
 }
 // Перша вільна ділянка для типу будівлі (або null).
 function spot(G, s, type) {
-  for (let r = 0; r < 24; r++) for (let c = 0; c < 24; c++) {
+  const N = G.CITY.MAP.size;
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
     const chk = G.city.canBuild(s, type, r, c);
     if (chk.ok) return [r, c];
   }
@@ -128,13 +129,13 @@ function spot(G, s, type) {
 }
 function rich(s) { for (const k of Object.keys(s.stock)) s.stock[k] = 100000; }
 
-test('нове місто: ратуша на (16,12), 23 стіни на кільці 7×7, (13,12) — прохід', () => {
+test('нове місто: ратуша на (85,18) у нижньому лівому куті, 23 стіни на кільці 7×7, (82,18) — ворота', () => {
   const { G, s } = freshCity();
   const hall = G.city.townHall(s);
-  assert.deepEqual([hall.r, hall.c], [16, 12]);
+  assert.deepEqual([hall.r, hall.c], [85, 18]);
   const walls = G.city.walls(s);
   assert.equal(walls.length, 23);
-  assert.ok(!walls.some(w => w.r === 13 && w.c === 12));
+  assert.ok(!walls.some(w => w.r === 82 && w.c === 18));
   assert.ok(walls.every(w => G.city.isWallRing(w.r, w.c)));
 });
 
@@ -216,22 +217,22 @@ test('кузня: без вугілля не працює, рівень карт
 test('межі сітки: поза картою й на лісовій рамці будувати не можна', () => {
   const { G, s } = freshCity();
   rich(s);
-  for (const [r, c] of [[-1, 5], [5, -1], [24, 5], [5, 24], [1.5, 3], [NaN, 2]]) {
+  for (const [r, c] of [[-1, 5], [5, -1], [96, 5], [5, 96], [1.5, 3], [NaN, 2]]) {
     assert.equal(G.city.canBuild(s, 'house', r, c).ok, false, `${r},${c}`);
   }
   assert.match(G.city.canBuild(s, 'house', 0, 3).reason, /рамка/);
-  assert.equal(G.city.canBuild(s, 'house', 14, 9).ok, false);   // кільце стіни
-  assert.match(G.city.canBuild(s, 'house', 16, 12).reason, /ратуш/);
+  assert.equal(G.city.canBuild(s, 'house', 83, 15).ok, false);   // кільце стіни
+  assert.match(G.city.canBuild(s, 'house', 85, 18).reason, /ратуш/);
 });
 
 test('шахта стоїть лише поруч із горою', () => {
   const { G, s } = freshCity();
   rich(s);
-  G.cityWorld.reveal(s, 12, 12, 24);   // гори далеко від міста: спершу розвідати
+  G.cityWorld.reveal(s, 48, 48, 48);   // гори далеко від міста: спершу розвідати
   const p = spot(G, s, 'coal_mine');
   assert.ok(p, 'на карті seed 7 є місце біля гори');
   assert.ok(G.city.nextToMountain(s, p[0], p[1]));
-    assert.match(G.city.canBuild(s, 'coal_mine', 16, 10).reason, /гор/);
+  assert.match(G.city.canBuild(s, 'coal_mine', 85, 16).reason, /гор/);
 });
 
 test('пошкодження стіни: HP не нижче 0, ремонт коштує ремесла, зламану стіну не покращити', () => {
@@ -254,15 +255,15 @@ test('набіг б\'є найближчу до входу цілу стіну, 
   const { G, s } = freshCity();
   G.CITY.RAID.raidsEnabled = true;
   assert.equal(G.city.scheduleRaid(s, 1, [5, 5], 50).ok, false);      // не з краю
-  G.city.scheduleRaid(s, H, [23, 0], 400);
-  G.city.scheduleRaid(s, 2 * H, [23, 0], 50);
-  G.city.scheduleRaid(s, 3 * H, [0, 12], 10);
+  G.city.scheduleRaid(s, H, [95, 0], 400);
+  G.city.scheduleRaid(s, 2 * H, [95, 0], 50);
+  G.city.scheduleRaid(s, 3 * H, [0, 18], 10);
   assert.equal(G.city.processRaids(s, 0).length, 0);
   const log = G.city.processRaids(s, 3 * H);
   assert.deepEqual(JSON.parse(JSON.stringify(log.map(x => [x.target, x.destroyed]))), [
-    [[19, 9], true],      // найближча до (23,0)
-    [[18, 9], false],     // (19,9) зламано → наступна
-    [[13, 11], false]     // з півночі: (13,11) і (13,13) однаково далеко → менша колонка
+    [[88, 15], true],     // найближча до (95,0)
+    [[87, 15], false],    // (88,15) зламано → наступна
+    [[82, 17], false]     // з півночі: (82,17) і (82,19) однаково далеко → менша колонка
   ]);
   assert.equal(s.raids.length, 0);
   assert.equal(s.raidLog.length, 3);
@@ -284,7 +285,7 @@ test('арт: кожен спрайт із конфігу має .webp і .png �
   const man = JSON.parse(readFileSync(join(root, 'assets/city/manifest.json'), 'utf8'));
   const paths = [];
   Object.values(C.BUILDINGS).forEach(b => paths.push(b.sprite.replace(C.SPRITE_DIR, '')));
-  Object.values(C.TILES).forEach(t => { paths.push(t.sprite + C.SPRITE_EXT); if (t.alt) paths.push(t.alt + C.SPRITE_EXT); });
+  Object.values(C.TILES).forEach(t => t.art.forEach(a => paths.push(a.s + C.SPRITE_EXT)));
   for (const p of paths) {
     assert.ok(p.endsWith('.webp'), p);
     const png = p.replace(/\.webp$/, '.png');
@@ -295,7 +296,7 @@ test('арт: кожен спрайт із конфігу має .webp і .png �
 });
 
 // ── Перехідник «місто → бій» (D10) ──
-const CITY_BATTLE = [...BATTLE, 'js/city-config.js', 'js/city-map.js', 'js/city.js', 'js/city-battle.js'];
+const CITY_BATTLE = [...BATTLE, 'js/city-config.js', 'js/planet-map.js', 'js/city-map.js', 'js/city.js', 'js/city-battle.js'];
 function bonusCity(G) {
   const st = G.city.create(7, 0);
   st.buildings.push({ id: 900, type: 'barracks', r: 9, c: 5, level: 3 });

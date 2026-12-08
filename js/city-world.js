@@ -49,7 +49,7 @@
   };
 
   // ── Прохідність для загонів (M1, M4) ──
-  // Ліс, гори, вода, річка й рамка — непрохідні; болото — повільне; будівлі й стіни займають клітинку (крім ратуші — там дім загонів).
+  // Гори, вода, річка й рамка — непрохідні (ліс тепер прохідний); болото — повільне; будівлі й стіни займають клітинку (крім ратуші — там дім загонів).
   w.walkable = function (state, r, c) {
     if (!G.city.inBounds(r, c) || G.city.isFrame(r, c)) return false;
     var t = T[state.map.cells[r][c].t];
@@ -64,16 +64,33 @@
     if (!w.walkable(state, to[0], to[1])) return null;
     var key = function (r, c) { return r * N + c; };
     var start = key(from[0], from[1]), goal = key(to[0], to[1]);
-    var g = {}, came = {}, open = [start], closed = {};
-    g[start] = 0;
+    var g = {}, came = {}, closed = {};
     var h = function (k) { return Math.abs(Math.floor(k / N) - to[0]) + Math.abs(k % N - to[1]); };
-    while (open.length) {
-      var bi = 0;
-      for (var i = 1; i < open.length; i++) {
-        var fi = g[open[i]] + h(open[i]), fb = g[open[bi]] + h(open[bi]);
-        if (fi < fb || (fi === fb && open[i] < open[bi])) bi = i;
+    // Двійкова купа за (f, ключ) — карта 96 × 96 завелика для лінійного пошуку в списку.
+    var heap = [];
+    function less(a, b) { return a[0] < b[0] || (a[0] === b[0] && a[1] < b[1]); }
+    function push(f, k) {
+      heap.push([f, k]);
+      for (var i = heap.length - 1; i > 0;) { var p = (i - 1) >> 1; if (!less(heap[i], heap[p])) break; var t = heap[i]; heap[i] = heap[p]; heap[p] = t; i = p; }
+    }
+    function pop() {
+      var top = heap[0], last = heap.pop();
+      if (heap.length) {
+        heap[0] = last;
+        for (var i = 0; ;) {
+          var l = 2 * i + 1, r = l + 1, m = i;
+          if (l < heap.length && less(heap[l], heap[m])) m = l;
+          if (r < heap.length && less(heap[r], heap[m])) m = r;
+          if (m === i) break;
+          var t = heap[i]; heap[i] = heap[m]; heap[m] = t; i = m;
+        }
       }
-      var cur = open.splice(bi, 1)[0];
+      return top;
+    }
+    g[start] = 0; push(h(start), start);
+    while (heap.length) {
+      var cur = pop()[1];
+      if (closed[cur]) continue;
       if (cur === goal) {
         var path = [[Math.floor(cur / N), cur % N]];
         while (came[cur] != null) { cur = came[cur]; path.unshift([Math.floor(cur / N), cur % N]); }
@@ -85,10 +102,7 @@
         var rr = r + DIRS[d][0], cc = c + DIRS[d][1], k = key(rr, cc);
         if (!G.city.inBounds(rr, cc) || closed[k] || !w.walkable(state, rr, cc)) continue;
         var ng = g[cur] + w.stepCost(state, rr, cc);
-        if (g[k] == null || ng < g[k]) {
-          if (g[k] == null) open.push(k);
-          g[k] = ng; came[k] = cur;
-        }
+        if (g[k] == null || ng < g[k]) { g[k] = ng; came[k] = cur; push(ng + h(k), k); }
       }
     }
     return null;
