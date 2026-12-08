@@ -6,7 +6,7 @@
   var C = G.CITY = {};
 
   C.STORAGE_KEY = 'gadzheros_city';
-  C.VERSION = 1;
+  C.VERSION = 2;   // етап 2: карта 24 × 24, туман, загони, табори
   C.BACKUP_PREFIX = 'gadzheros_city_backup_v';
 
   C.RESOURCES = ['food', 'crafts', 'gold', 'coal'];
@@ -93,8 +93,43 @@
   // Що можна звести через інтерфейс (ратушу й стіни ставить сама гра).
   C.BUILD_MENU = ['house', 'farm', 'coal_mine', 'gold_mine', 'forge', 'barracks', 'market', 'crossbow_tower', 'archer_tower', 'catapult'];
 
-  // ── Набіги (заготовка етапу 1) ──
-  C.RAID = { damage: 120 };   // DRAFT
+  // ── Набіги на місто (етап 1). D9: вимкнено прапорцем; код лишається. ──
+  C.RAID = { raidsEnabled: false, damage: 120 };   // DRAFT
+
+  // ── Бій із міста (D10, js/city-battle.js) ── усі числа DRAFT
+  C.BATTLE = {
+    // У якому порядку казарма відкриває картки (кількість — barracks.unlockedCards за рівнем).
+    unlockOrder: ['legion', 'archer', 'spear', 'caesar', 'scout', 'cavalry', 'ballista', 'ram'],
+    noBarracks: { unlockedCards: 5, startMana: 5 },   // місто без казарми; менше 5 карток бути не може (рука 4 + «Далі»)
+    forgePerLevel: { hp: 0.08, atk: 0.08 }            // +8 % здоров'я й атаки за кожен рівень картки понад 1
+  };
+
+  // ── Туман війни й загони (D7, доповнення U1–M4) ── усі числа DRAFT
+  C.FOG = {
+    startRadius: 2,   // без туману від початку: міська площа + 2 клітинки довкола
+    revealRadius: 2   // розвідник відкриває клітинки на відстані ≤ 2 (Чебишев: квадрат 5 × 5) на кожному кроці
+  };
+  C.UNITS = {
+    scout: { name: 'Розвідник', pop: 1, cost: { food: 20, gold: 15 }, secPerPlot: 20, reveals: true, canAttack: false, card: 'scout' },
+    squad: { name: 'Загін', pop: 2, cost: { food: 40, gold: 40, crafts: 10 }, secPerPlot: 30, reveals: false, canAttack: true, card: 'legion' }
+  };
+  C.MARSH_FACTOR = 2;   // болото: удвічі довше
+  C.LOG_MAX = 200;      // скільки записів журналу зберігати
+
+  // ── Табори ворогів (D8) ── усі числа DRAFT
+  C.CAMPS = {
+    intervalHours: 6,       // новий табір кожні 6 годин
+    max: 6,                 // не більше 6 на карті
+    initial: 2,             // скільки таборів у новому місті
+    minDistFromHall: 6,     // не ближче до ратуші (у клітинках, Чебишев)
+    // Рівень табору — за відстанню від ратуші: < near → 1, < far → 2, далі → 3.
+    levelDist: { near: 10, far: 15 },
+    levels: {
+      1: { deck: ['scout', 'spear', 'legion', 'archer'], strength: 0.85, loot: { gold: 60, food: 40 } },
+      2: { deck: ['scout', 'spear', 'legion', 'archer', 'cavalry', 'ballista'], strength: 1, loot: { gold: 120, crafts: 40, coal: 15 } },
+      3: { deck: ['scout', 'spear', 'legion', 'archer', 'cavalry', 'ballista', 'ram', 'chief'], strength: 1.1, loot: { gold: 220, crafts: 80, coal: 30 } }
+    }
+  };
 
   // ── Клітинки карти ──
   // Сторони клітинки: N — верхня права грань ромба, E — нижня права, S — нижня ліва, W — верхня ліва.
@@ -130,22 +165,27 @@
   // Геометрія спрайтів клітинок (виміряно з картинок): ширина 375, верхня грань 232, плита 55.
   C.TILE_ART = { width: 375, face: 232, slab: 55 };
 
-  // ── Карта (R1, R2) ──
+  // ── Карта (R1, R2; етап 2 — D1: 24 × 24) ──
+  // Усі координати рахуються від розміру: річка на 1/6 висоти, дорога посередині, ратуша на 2/3 висоти по центру,
+  // міська площа — квадрат (2·squareHalf + 1)² навколо ратуші, її зовнішнє кільце — стіна з одним проходом для дороги.
+  var S = 24, RIVER = Math.round(S / 6), ROAD = S / 2, HALL = [Math.round(S * 2 / 3), S / 2], SQ = 3;
   C.MAP = {
-    size: 12,
-    riverRow: 2,
-    roadCol: 6,
-    townHall: [8, 6],
-    square: { r0: 6, r1: 10, c0: 4, c1: 8 },   // 5×5 навколо ратуші; зовнішнє кільце — стіна
-    wallGap: [6, 6],                            // клітинка дороги в кільці — єдиний прохід
-    frameExceptions: [[2, 0], [2, 11], [0, 6]], // R1: вхід річки, вихід річки, вихід дороги
+    size: S,
+    riverRow: RIVER,                                                   // 4
+    roadCol: ROAD,                                                     // 12
+    townHall: HALL,                                                    // [16, 12]
+    squareHalf: SQ,                                                    // DRAFT: площа 7 × 7, кільце 24 клітинки (23 стіни)
+    square: { r0: HALL[0] - SQ, r1: HALL[0] + SQ, c0: HALL[1] - SQ, c1: HALL[1] + SQ },
+    wallGap: [HALL[0] - SQ, ROAD],                                     // дорога в кільці — єдиний прохід
+    frameExceptions: [[RIVER, 0], [RIVER, S - 1], [0, ROAD]],          // R1: вхід річки, вихід річки, вихід дороги
     maxTries: 50,
-    // Сіяне оздоблення (не змінює річку, дорогу й місто).
+    // Сіяне оздоблення (не змінює річку, дорогу й місто). DRAFT.
     decor: {
-      forestClumps: [3, 5], forestSize: [2, 5], forestMinDist: 4,
-      mountainClusters: [1, 2], mountainSize: [1, 3], mountainRows: [3, 4],
-      marsh: [2, 4], marshRows: [1, 3],
-      ruins: [1, 3], ruinsMinDist: 3,
+      forestClumps: [12, 18], forestSize: [2, 8], forestMinDist: 6,
+      mountainClusters: [3, 5], mountainSize: [2, 4], mountainRows: [RIVER + 1, RIVER + 2, RIVER + 3],
+      marsh: [6, 10], marshRows: [RIVER - 1, RIVER + 1],
+      ruins: [3, 6], ruinsMinDist: 5,
+      maxPocket: 12,   // відрізані ділянки до 12 клітинок заростають лісом
       altChance: 0.3
     }
   };

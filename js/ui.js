@@ -158,9 +158,11 @@
   function startLoop() { stopLoop(); last = 0; raf = requestAnimationFrame(frame); }
   function stopLoop() { if (raf) cancelAnimationFrame(raf); raf = 0; }
 
-  function startBattle() {
-    var tutorial = !seen();
-    state = G.createGame({ tutorial: tutorial });
+  var cityHook = null;   // D11: бій із міста — { create, onResult, onExit }
+  function startBattle(ext) {
+    if (ext && ext.create) cityHook = ext;
+    var tutorial = !cityHook && !seen();
+    state = cityHook ? cityHook.create() : G.createGame({ tutorial: tutorial });
     sel = null;
     hud = { hand: '', mana: -1, timer: '', low: '', shieldP: '', shieldB: '', note: '' };
     $('result').hidden = true;
@@ -188,12 +190,15 @@
     var w = state.winner;
     $('resTitle').textContent = w === 0 ? 'Перемога' : w === 1 ? 'Поразка' : 'Нічия';
     $('resReason').textContent = state.reason + '.';
+    $('resAgain').hidden = !!cityHook;
+    if (cityHook) cityHook.onResult(w);
     $('result').hidden = false;
   }
 
   function leaveBattle() {
     stopLoop();
     state = null;
+    if (cityHook) { var h = cityHook; cityHook = null; h.onExit(); return; }
     show('scr-main');
   }
 
@@ -221,7 +226,7 @@
     buildStatic();
     G.music.init();
     G.music.use('menu');
-    $('btnBattle').addEventListener('click', startBattle);
+    $('btnBattle').addEventListener('click', function () { cityHook = null; startBattle(); });
     $('btnShop').addEventListener('click', function () { show('scr-shop'); });
     $('shopBack').addEventListener('click', function () { show('scr-main'); });
     $('battleExit').addEventListener('click', leaveBattle);

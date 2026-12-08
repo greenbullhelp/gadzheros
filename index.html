@@ -9,8 +9,8 @@
 <meta name="description" content="GADJEROS — прототип карткової стратегії для браузера на телефоні.">
 <title>GADJEROS</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%232a1626'/%3E%3Ctext x='16' y='23' text-anchor='middle' font-family='Georgia' font-size='20' fill='%23e6dcc6'%3EG%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/style.css?v=3">
-<link rel="stylesheet" href="css/city.css?v=3">
+<link rel="stylesheet" href="css/style.css?v=4">
+<link rel="stylesheet" href="css/city.css?v=4">
 <link rel="preload" as="image" href="assets/ui/menu_bg.webp">
 </head>
 <body>
@@ -42,17 +42,23 @@
   </header>
 </section>
 
-<!-- Місто: карта на весь екран, панель дій праворуч -->
+<!-- Місто: карта на весь екран (D2). Видно лише кнопку меню й смужку ресурсів (D4); решта — у нижньому аркуші. -->
 <section id="scr-city" class="screen" aria-label="Місто">
-  <div class="city-map" id="cityMap"><canvas id="cityCanvas"></canvas></div>
-  <header class="city-top">
-    <button class="btn btn-icon" id="cityBack" type="button" aria-label="На головну">‹</button>
-    <h2>Місто</h2>
-    <div class="city-res" id="cityRes"></div>
-    <button class="mute" type="button" aria-label="Вимкнути звук"></button>
-  </header>
-  <aside class="city-panel" id="cityPanel"><div class="city-panel-body" id="cityPanelBody"></div></aside>
-  <div class="city-toast" id="cityToast" role="status"></div>
+  <canvas id="cityCanvas" aria-label="Карта міста"></canvas>
+  <div class="city-hud">
+    <button class="glass sq" id="cityMenuBtn" type="button" aria-label="Меню міста"><i class="burger"></i></button>
+    <button class="glass res-strip" id="cityRes" type="button" aria-label="Ресурси (торкніться, щоб згорнути)"></button>
+  </div>
+  <div class="glass pill" id="cityPill" hidden><span id="cityPillText"></span><button class="pill-x" id="cityPillCancel" type="button" aria-label="Скасувати">✕</button></div>
+  <section class="glass sheet" id="citySheet" hidden aria-live="polite">
+    <header class="sheet-head">
+      <button class="sheet-btn" id="citySheetBack" type="button" aria-label="До меню" hidden>‹</button>
+      <h3 id="citySheetTitle"></h3>
+      <button class="sheet-btn" id="citySheetClose" type="button" aria-label="Закрити">✕</button>
+    </header>
+    <div class="sheet-body" id="citySheetBody"></div>
+  </section>
+  <div class="glass city-toast" id="cityToast" role="status"></div>
 </section>
 
 <!-- Бій: поле повністю, панелі збоку, рука внизу -->
@@ -99,16 +105,18 @@
 
 <div class="rotate" aria-live="polite"><div><div class="rotate-ico"></div>Поверніть телефон горизонтально</div></div>
 
-<script src="js/data.js?v=3"></script>
-<script src="js/engine.js?v=3"></script>
-<script src="js/bot.js?v=3"></script>
-<script src="js/art.js?v=3"></script>
-<script src="js/audio.js?v=3"></script>
-<script src="js/render.js?v=3"></script>
-<script src="js/ui.js?v=3"></script>
-<script src="js/city-config.js?v=3"></script>
-<script src="js/city-map.js?v=3"></script>
-<script src="js/city.js?v=3"></script>
-<script src="js/city-ui.js?v=3"></script>
+<script src="js/data.js?v=4"></script>
+<script src="js/engine.js?v=4"></script>
+<script src="js/bot.js?v=4"></script>
+<script src="js/art.js?v=4"></script>
+<script src="js/audio.js?v=4"></script>
+<script src="js/render.js?v=4"></script>
+<script src="js/ui.js?v=4"></script>
+<script src="js/city-config.js?v=4"></script>
+<script src="js/city-map.js?v=4"></script>
+<script src="js/city.js?v=4"></script>
+<script src="js/city-world.js?v=4"></script>
+<script src="js/city-battle.js?v=4"></script>
+<script src="js/city-ui.js?v=4"></script>
 </body>
 </html>
