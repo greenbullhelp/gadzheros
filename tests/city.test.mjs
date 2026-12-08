@@ -329,6 +329,58 @@ test('перехідник: табори рівнів 1–3 дають свою 
   assert.equal(s.sides[0].hand.length + s.sides[0].queue.length, 6);
 });
 
+// ЗОЛОТИЙ ТЕСТ В (новий, етап 2): бій із бонусами міста — казарма рів. 3, кузня (легіонер 3, лучник 2, Цезар 2),
+// табір рівня 2, seed 20261208, обидві сторони грає бот. Записаний результат НОВИЙ; золоті тести А і Б не змінено.
+const GOLDEN_C = {
+  "time": 180,
+  "winner": 0,
+  "reason": "Час вийшов: ваші вежі міцніші",
+  "towers": [
+    2000,
+    2000,
+    1730,
+    1390
+  ],
+  "units": [
+    "0:archer:1:8.450:150",
+    "0:spear:1:7.780:300",
+    "0:scout:1:7.720:150",
+    "0:archer:0:8.050:270",
+    "0:spear:0:12.080:65",
+    "0:archer:0:7.800:270",
+    "0:spear:0:12.080:170",
+    "1:legion:1:9.450:600",
+    "1:spear:0:13.040:166",
+    "0:scout:1:7.700:150",
+    "0:archer:1:3.500:270"
+  ],
+  "played": [
+    61,
+    61
+  ],
+  "mana": [
+    3,
+    3
+  ],
+  "hands": [
+    "spear,caesar,legion,cavalry",
+    "ballista,legion,archer,cavalry"
+  ]
+};
+
+test('золотий тест В: бій із бонусами міста проти табору рівня 2, seed 20261208', () => {
+  const G = load(CITY_BATTLE);
+  const s = G.cityBattle.start(G.cityBattle.options(bonusCity(G), 2, 20261208));
+  let t = 0;
+  while (!s.over && t < 4000) { if (t % 20 === 0) G.botThink(s, 0); G.step(s, 0.05); t++; }
+  assert.deepEqual(JSON.parse(JSON.stringify({
+    time: +s.time.toFixed(2), winner: s.winner, reason: s.reason,
+    towers: s.towers.map(x => Math.round(x.hp)),
+    units: s.units.map(u => `${u.side}:${u.key}:${u.lane}:${u.x.toFixed(3)}:${Math.round(u.hp)}`),
+    played: s.sides.map(x => x.played), mana: s.sides.map(x => +x.mana.toFixed(3)), hands: s.sides.map(x => x.hand.join(','))
+  })), GOLDEN_C);
+});
+
 test('рушій: множники mods змінюють лише свою сторону', () => {
   const G = load(BATTLE);
   const s = G.createGame({ seed: 3, bot: false, mods: [{ legion: { hp: 1.5, atk: 2 } }, {}] });
