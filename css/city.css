@@ -1,67 +1,110 @@
-/* GADJEROS — екран міста. Ті самі кольори, що й у style.css. */
-#scr-city { background: radial-gradient(ellipse at 40% 45%, #2e2a1f 0%, #1d1716 55%, var(--eggplant-d) 100%); }
-.city-map { position: absolute; inset: 0; }
-.city-map canvas { display: block; touch-action: none; cursor: grab; }
+/* GADJEROS — екран міста (етап 2). Темне прозоре «скло», квадратні кути, тонке золото (D6). */
+#scr-city { background: #14110e; overflow: hidden; }
+#cityCanvas { position: absolute; inset: 0; display: block; touch-action: none; cursor: grab; }
+#cityCanvas:active { cursor: grabbing; }
 
-.city-top {
-  position: absolute; left: 0; right: 0; top: 0; z-index: 2; pointer-events: none;
-  display: flex; align-items: center; gap: 10px;
-  padding: calc(6px + var(--st)) calc(12px + var(--sr)) 0 calc(12px + var(--sl));
+.glass {
+  background: rgba(18, 14, 12, .78);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  border: 1px solid rgba(201, 168, 92, .55); border-radius: 0;
+  color: var(--ivory);
 }
-.city-top > * { pointer-events: auto; }
-.city-top h2 { margin: 0 4px; font-family: var(--serif); font-weight: normal; font-size: 18px; letter-spacing: .12em; }
-.city-res { display: flex; flex-wrap: wrap; gap: 6px; }
-.res, .cost { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
-.res {
-  padding: 3px 9px 3px 5px; min-height: 28px; font-size: 14px; border-radius: 14px;
-  background: rgba(23, 12, 21, .78); border: 1px solid rgba(201, 168, 92, .45);
-}
-.res i, .ri { display: inline-block; width: 14px; height: 14px; border-radius: 50%; flex: none; border: 1px solid rgba(0, 0, 0, .4); }
-.res-food i, .ri-food { background: #8fae5a; }
-.res-crafts i, .ri-crafts { background: #b07a48; }
-.res-gold i, .ri-gold { background: #e0c060; }
-.res-coal i, .ri-coal { background: #4a4446; border-color: #8a8488; }
-.res-pop i { background: var(--ivory-dim); border-radius: 3px; }
-.city-top .mute { margin-left: auto; }
 
-.city-panel {
-  position: absolute; z-index: 2; top: calc(52px + var(--st)); bottom: calc(8px + var(--sb)); right: calc(8px + var(--sr));
-  width: clamp(230px, 30vw, 300px); display: flex; flex-direction: column;
-  background: rgba(23, 12, 21, .86); border: 1px solid rgba(201, 168, 92, .55); border-radius: 4px;
-  box-shadow: inset 0 0 0 2px #24170d;
+/* Постійні елементи: квадратна кнопка меню й смужка ресурсів (D4), з урахуванням вирізу й домашньої смуги */
+.city-hud {
+  position: absolute; z-index: 3; display: flex; align-items: flex-start; gap: 8px;
+  top: calc(8px + var(--st)); left: calc(8px + var(--sl)); max-width: calc(100% - 16px - var(--sl) - var(--sr));
 }
-.city-panel-body { overflow-y: auto; padding: 10px 12px 12px; -webkit-overflow-scrolling: touch; }
-.city-panel h3 { margin: 0 0 6px; font-family: var(--serif); font-weight: normal; font-size: 19px; letter-spacing: .04em; color: var(--ivory); }
-.city-panel p { margin: 4px 0 8px; font-size: 14px; line-height: 1.35; }
-.city-panel .muted { color: var(--ivory-dim); }
-.city-panel .note { color: var(--ivory-dim); font-size: 14px; border-left: 2px solid var(--bronze); padding-left: 8px; }
-.city-panel .why { margin: -4px 0 8px; font-size: 14px; color: #d49a7a; }
-.city-panel .warn { color: #e08a6a; font-weight: normal; }
-.city-panel .lvl { font-size: 14px; color: var(--gold); }
-.city-panel .log { border-bottom: 1px solid rgba(201, 168, 92, .18); padding-bottom: 6px; }
-.btn-act {
-  display: flex; flex-direction: column; align-items: flex-start; justify-content: center; width: 100%; margin: 0 0 8px;
-  padding: 7px 12px; font-size: 15px; letter-spacing: .04em; text-transform: none; text-align: left;
+.sq { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; cursor: pointer; flex: none; }
+.burger, .burger::before, .burger::after { display: block; width: 18px; height: 2px; background: var(--gold); position: relative; }
+.burger::before, .burger::after { content: ""; position: absolute; left: 0; }
+.burger::before { top: -6px; } .burger::after { top: 6px; }
+.res-strip {
+  min-height: 44px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 6px 12px;
+  font: inherit; font-size: 14px; cursor: pointer; text-align: left;
 }
-.btn-act small { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 3px; font-family: var(--sans); font-size: 14px; letter-spacing: 0; color: var(--ivory-dim); }
+.res-strip .res { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.res-strip b, .cost, .facts dd { color: #e8c46a; font-weight: 600; }
+.res-strip .more { color: var(--gold); font-size: 18px; line-height: 1; }
+.ri { display: inline-block; width: 12px; height: 12px; flex: none; border: 1px solid rgba(0, 0, 0, .5); transform: rotate(45deg); }
+.ri-food { background: #8fae5a; } .ri-crafts { background: #b07a48; } .ri-gold { background: #e0c060; }
+.ri-coal { background: #4a4446; border-color: #8a8488; } .ri-pop { background: var(--ivory-dim); transform: none; border-radius: 50%; }
+
+.glass.sq:active, .res-strip:active, .gbtn:active:not(:disabled), .sheet-btn:active, .pill-x:active {
+  background: rgba(201, 168, 92, .28); border-color: #e8c46a;
+}
+@media (hover: hover) {
+  .glass.sq:hover, .res-strip:hover, .gbtn:hover:not(:disabled), .sheet-btn:hover { border-color: #e8c46a; background: rgba(201, 168, 92, .14); }
+}
+
+/* Нижній аркуш. Телефон горизонтально: вузька колонка внизу праворуч, щоб карта лишалась видимою;
+   вертикально — на всю ширину внизу. */
+.sheet {
+  position: absolute; z-index: 4; display: flex; flex-direction: column;
+  right: calc(8px + var(--sr)); bottom: calc(8px + var(--sb));
+  width: min(400px, 46vw); max-height: calc(100dvh - 68px - var(--st) - var(--sb));
+  box-shadow: 0 -6px 24px rgba(0, 0, 0, .35);
+}
+.sheet[data-kind="menu"] { width: min(560px, 64vw); }
+@media (orientation: portrait) {
+  .sheet, .sheet[data-kind="menu"] { left: calc(8px + var(--sl)); width: auto; max-height: 62dvh; }
+}
+.sheet-head { display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 12px; border-bottom: 1px solid rgba(201, 168, 92, .3); }
+.sheet-head h3 { flex: 1; margin: 0; font-family: var(--serif); font-weight: normal; font-size: 19px; letter-spacing: .04em; }
+.sheet-head .lvl { font-size: 15px; }
+.sheet-btn, .pill-x {
+  appearance: none; width: 44px; height: 44px; flex: none; cursor: pointer; font-size: 20px; line-height: 1;
+  background: transparent; border: 1px solid transparent; color: var(--gold);
+}
+#citySheetBack { font-size: 28px; }
+.sheet-body { overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 10px 12px 12px; }
+
+.gbtn {
+  appearance: none; cursor: pointer; width: 100%; min-height: 44px; margin: 0 0 8px; padding: 8px 12px;
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; text-align: left;
+  background: rgba(30, 24, 19, .7); border: 1px solid rgba(201, 168, 92, .45); border-radius: 0;
+  color: var(--ivory); font-family: var(--serif); font-size: 16px; letter-spacing: .03em;
+}
+.gbtn small { display: flex; flex-wrap: wrap; gap: 8px; font-family: var(--sans); font-size: 14px; letter-spacing: 0; color: var(--ivory-dim); }
+.gbtn em { font-style: normal; font-family: var(--sans); font-size: 14px; color: #d49a7a; }
+.gbtn:disabled { cursor: default; opacity: .62; }
+.gbtn.gold { border-color: #e8c46a; background: rgba(110, 84, 36, .55); }
+.gbtn.on { border-color: #e8c46a; box-shadow: inset 0 0 0 1px #e8c46a; }
+.gbtn.tile { margin: 0; align-items: center; text-align: center; }
+.cost { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .cost.lack { color: #e08a6a; }
-.btn-ghost { background: transparent; box-shadow: none; border-color: rgba(201, 168, 92, .4); }
-.btn-battle { align-items: center; text-transform: uppercase; letter-spacing: .1em; margin-top: 4px; }
+.grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.grid .gbtn.tile { padding: 8px 6px; font-size: 15px; }
 .row2 { display: flex; gap: 8px; }
-.row2 .btn-act { flex: 1; align-items: center; text-align: center; }
-.forge-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; font-size: 14px; }
-.forge-row > span { padding-top: 10px; }
-.forge-row .btn-act { width: auto; min-width: 7.5em; }
-.forge-row .why { display: none; }
+.row2 > .gbtn { flex: 1; }
+.row-end { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
+.row-end .hint { margin: 0; }
+.gmute { position: static; border-radius: 0; }
+.hint { margin: 2px 0 10px; font-size: 14px; line-height: 1.35; color: var(--ivory-dim); }
+.lvl { color: #e8c46a; font-size: 14px; }
+.facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0 0 10px; font-size: 15px; }
+.facts dt { color: var(--ivory-dim); }
+.facts dd { margin: 0; }
+.log { margin: 0 0 6px; padding-bottom: 6px; font-size: 14px; line-height: 1.35; border-bottom: 1px solid rgba(201, 168, 92, .15); }
+.log time { display: block; color: #e8c46a; font-size: 14px; }
+.forge { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 15px; }
+.forge .gbtn { width: auto; min-width: 8em; }
+.forge .gbtn em { display: none; }
+
+/* Режим будівництва: тонка підказка зверху */
+.pill {
+  position: absolute; z-index: 4; top: calc(8px + var(--st)); left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 4px; padding-left: 14px; font-size: 15px; white-space: nowrap;
+}
 
 .city-toast {
-  position: absolute; z-index: 3; left: calc((100% - clamp(230px, 30vw, 300px)) / 2); bottom: calc(16px + var(--sb));
-  transform: translateX(-50%); max-width: 60%; padding: 8px 14px; font-size: 15px; text-align: center;
-  background: rgba(23, 12, 21, .9); border: 1px solid var(--gold); border-radius: 3px;
+  position: absolute; z-index: 5; left: 50%; top: calc(62px + var(--st)); transform: translateX(-50%);
+  max-width: min(520px, 86%); padding: 9px 16px; font-size: 15px; text-align: center;
   opacity: 0; transition: opacity .2s; pointer-events: none;
 }
 .city-toast.on { opacity: 1; }
 
-@media (max-height: 450px) {
-  .city-top h2 { display: none; }
+@media (max-width: 700px) {
+  .grid { grid-template-columns: repeat(3, 1fr); }
+  .sheet[data-kind="menu"] { width: min(560px, 72vw); }
 }
