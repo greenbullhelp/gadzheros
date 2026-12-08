@@ -112,7 +112,7 @@ test('золотий тест Б: навчальний бій, seed 20261208, г
 
 
 // ── Логіка міста ──
-const CITY = ['js/city-config.js', 'js/city-map.js', 'js/city.js'];
+const CITY = ['js/city-config.js', 'js/city-map.js', 'js/city.js', 'js/city-world.js'];
 const H = 3600000;
 function freshCity(seed = 7, now = 0) {
   const G = load(CITY);
@@ -227,6 +227,7 @@ test('межі сітки: поза картою й на лісовій рамц
 test('шахта стоїть лише поруч із горою', () => {
   const { G, s } = freshCity();
   rich(s);
+  G.cityWorld.reveal(s, 12, 12, 24);   // гори далеко від міста: спершу розвідати
   const p = spot(G, s, 'coal_mine');
   assert.ok(p, 'на карті seed 7 є місце біля гори');
   assert.ok(G.city.nextToMountain(s, p[0], p[1]));
@@ -249,8 +250,9 @@ test('пошкодження стіни: HP не нижче 0, ремонт ко
   assert.equal(w.hp, 300);
 });
 
-test('набіг б\'є найближчу до входу цілу стіну, зламана — пропускається', () => {
+test('набіг б\'є найближчу до входу цілу стіну, зламана — пропускається (код етапу 1, прапорець увімкнено лише тут)', () => {
   const { G, s } = freshCity();
+  G.CITY.RAID.raidsEnabled = true;
   assert.equal(G.city.scheduleRaid(s, 1, [5, 5], 50).ok, false);      // не з краю
   G.city.scheduleRaid(s, H, [23, 0], 400);
   G.city.scheduleRaid(s, 2 * H, [23, 0], 50);

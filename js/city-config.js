@@ -6,7 +6,7 @@
   var C = G.CITY = {};
 
   C.STORAGE_KEY = 'gadzheros_city';
-  C.VERSION = 1;
+  C.VERSION = 2;   // етап 2: карта 24 × 24, туман, загони, табори
   C.BACKUP_PREFIX = 'gadzheros_city_backup_v';
 
   C.RESOURCES = ['food', 'crafts', 'gold', 'coal'];
@@ -103,6 +103,18 @@
     noBarracks: { unlockedCards: 4, startMana: 5 },   // місто без казарми
     forgePerLevel: { hp: 0.08, atk: 0.08 }            // +8 % здоров'я й атаки за кожен рівень картки понад 1
   };
+
+  // ── Туман війни й загони (D7, доповнення U1–M4) ── усі числа DRAFT
+  C.FOG = {
+    startRadius: 2,   // без туману від початку: міська площа + 2 клітинки довкола
+    revealRadius: 2   // розвідник відкриває клітинки на відстані ≤ 2 (Чебишев: квадрат 5 × 5) на кожному кроці
+  };
+  C.UNITS = {
+    scout: { name: 'Розвідник', pop: 1, cost: { food: 20, gold: 15 }, secPerPlot: 20, reveals: true, canAttack: false, card: 'scout' },
+    squad: { name: 'Загін', pop: 2, cost: { food: 40, gold: 40, crafts: 10 }, secPerPlot: 30, reveals: false, canAttack: true, card: 'legion' }
+  };
+  C.MARSH_FACTOR = 2;   // болото: удвічі довше
+  C.LOG_MAX = 200;      // скільки записів журналу зберігати
 
   // ── Табори ворогів (D8) ── усі числа DRAFT
   C.CAMPS = {

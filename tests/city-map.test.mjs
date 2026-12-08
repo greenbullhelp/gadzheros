@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const ctx = vm.createContext({ console, Math, Date });
-for (const f of ['js/city-config.js', 'js/city-map.js', 'js/city.js']) vm.runInContext(readFileSync(join(root, f), 'utf8'), ctx, { filename: f });
+for (const f of ['js/city-config.js', 'js/city-map.js', 'js/city.js', 'js/city-world.js']) vm.runInContext(readFileSync(join(root, f), 'utf8'), ctx, { filename: f });
 const G = ctx.GJ, map = G.cityMap, C = G.CITY, M = C.MAP, N = M.size, HR = M.townHall[0], HC = M.townHall[1], RR = M.riverRow, RC = M.roadCol;
 
 let passed = 0, failed = 0;
@@ -116,6 +116,21 @@ test('200 seed: є відкрита земля поруч із горою (мі�
     const ok = m.cells.some((row, r) => row.some((cell, c) => C.TILES[cell.t].buildable &&
       [[-1, 0], [1, 0], [0, -1], [0, 1]].some(([dr, dc]) => m.cells[r + dr] && m.cells[r + dr][c + dc] && m.cells[r + dr][c + dc].t === 'mountain')));
     assert.ok(ok, `seed ${SEEDS[i]}`);
+  });
+});
+
+test('200 seed: табори ніколи не стають на міській площі, рамці чи воді; до кожного є шлях', () => {
+  SEEDS.forEach(seed => {
+    const s = G.city.create(seed, 0);
+    G.cityWorld.tickCamps(s, 200 * 3600000);
+    assert.equal(s.camps.length, C.CAMPS.max, `seed ${seed}`);
+    s.camps.forEach(k => {
+      const q = M.square, t = C.TILES[s.map.cells[k.r][k.c].t];
+      assert.ok(!(k.r >= q.r0 && k.r <= q.r1 && k.c >= q.c0 && k.c <= q.c1), 'площа');
+      assert.ok(!(k.r === 0 || k.c === 0 || k.r === N - 1 || k.c === N - 1), 'рамка');
+      assert.ok(!t.water && !t.river && t.buildable, s.map.cells[k.r][k.c].t);
+      assert.ok(G.cityWorld.findPath(s, M.townHall, [k.r, k.c]), `шлях до ${k.r},${k.c}`);
+    });
   });
 });
 

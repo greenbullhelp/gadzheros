@@ -39,4 +39,28 @@
     if (opt.startMana != null) s.sides[0].mana = opt.startMana;
     return s;
   };
+
+  // ── Стан «місто → бій → місто» (D11, S3) ──
+  // idle → battle (cb.begin) → result (cb.finish, коли бій закінчився) → idle (cb.leave повертає екран міста).
+  // Якщо гравець вийшов із бою до кінця — це поразка: табір лишається, загін іде додому.
+  cb.begin = function (state, unitId, campId, now) {
+    var camp = campId != null ? state.camps.filter(function (k) { return k.id === campId; })[0] : null;
+    state.battle = { phase: 'battle', unit: unitId != null ? unitId : null, camp: camp ? camp.id : null, level: camp ? camp.level : null, at: now };
+    return cb.options(state, camp ? camp.level : null);
+  };
+  cb.finish = function (state, winner, now) {
+    var b = state.battle;
+    if (!b || b.phase !== 'battle') return null;
+    var won = winner === 0;
+    var res = b.camp != null || b.unit != null ? G.cityWorld.resolveBattle(state, b.unit, b.camp, won, now) : { won: won, loot: null };
+    if (b.camp == null) G.cityWorld.log(state, now, won ? 'won' : 'lost', won ? 'Перемога в бою' : 'Поразка в бою');
+    b.phase = 'result'; b.won = won; b.loot = res.loot;
+    return res;
+  };
+  cb.leave = function (state, now) {
+    var b = state.battle;
+    if (b && b.phase === 'battle') cb.finish(state, 1, now);
+    state.battle = null;
+    return 'scr-city';
+  };
 })(globalThis.GJ = globalThis.GJ || {});

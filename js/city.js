@@ -46,6 +46,7 @@
     };
     addBuilding(state, 'town_hall', M.townHall[0], M.townHall[1], now);
     city.wallRingCells().forEach(function (rc) { addBuilding(state, 'wall_segment', rc[0], rc[1], now); });
+    if (G.cityWorld) G.cityWorld.init(state, now);   // етап 2: туман, загони, табори, журнал
     return state;
   };
 
@@ -81,6 +82,7 @@
       if (b.type === 'house') total += B.house.pop[lvlIdx(b.level)];
       used += B[b.type].workers || 0;
     });
+    if (G.cityWorld && state.units) used += G.cityWorld.unitPop(state);   // загони теж займають населення
     return { total: Math.min(total, cap), cap: cap, used: used, free: Math.min(total, cap) - used };
   };
 
@@ -126,6 +128,8 @@
     var tile = C.TILES[city.tileAt(state, r, c)];
     if (!tile.buildable) return { ok: false, reason: tile.name + ': будувати не можна' };
     if (state.map.cells[r][c].hall) return { ok: false, reason: 'Місце ратуші' };
+    if (state.fog && !G.cityWorld.isRevealed(state, r, c)) return { ok: false, reason: 'Ділянку ще не розвідано' };
+    if (state.camps && G.cityWorld.campAt(state, r, c)) return { ok: false, reason: 'Тут табір ворога' };
     if (city.at(state, r, c)) return { ok: false, reason: 'Ділянка зайнята' };
     var ring = city.isWallRing(r, c);
     if (def.wall) {
@@ -260,6 +264,7 @@
     return best;
   };
   city.scheduleRaid = function (state, at, entry, damage) {
+    if (!C.RAID.raidsEnabled) return { ok: false, reason: 'Набіги вимкнено' };   // D9
     if (!city.inBounds(entry[0], entry[1]) || !city.isFrame(entry[0], entry[1])) return { ok: false, reason: 'Набіг приходить лише з краю карти' };
     var raid = { at: at, entry: [entry[0], entry[1]], damage: damage != null ? damage : C.RAID.damage };
     state.raids.push(raid);
@@ -284,16 +289,42 @@
 
   // ── Збереження ──
   city.serialize = function (state) { return JSON.stringify(state); };
-  // Відновити стан із рядка зі сховища. Якщо версія інша або дані зіпсовані — повертає копію для резерву
-  // (ключ gadzheros_city_backup_v<стара версія>) і новий стан. Нічого не видаляє.
+  // Відновити стан із рядка зі сховища. Нічого не видаляє: якщо версія інша, повертає копію для резерву
+  // (ключ gadzheros_city_backup_v<стара версія>). Версію 1 (етап 1) переносить у нове місто (D12), інші — нове місто.
   city.restore = function (raw, seed, now) {
     if (raw == null) return { state: city.create(seed, now), backup: null, fresh: true };
     var parsed = null;
     try { parsed = JSON.parse(raw); } catch (e) { parsed = null; }
-    if (!parsed || parsed.version !== C.VERSION) {
-      var old = parsed && parsed.version != null ? parsed.version : 'unknown';
-      return { state: city.create(seed, now), backup: { key: C.BACKUP_PREFIX + old, value: raw }, fresh: true };
-    }
-    return { state: parsed, backup: null, fresh: false };
+    if (parsed && parsed.version === C.VERSION) return { state: parsed, backup: null, fresh: false };
+    var old = parsed && parsed.version != null ? parsed.version : 'unknown';
+    var backup = { key: C.BACKUP_PREFIX + old, value: raw };
+    if (parsed && parsed.version === 1) return { state: city.migrateV1(parsed, seed, now), backup: backup, fresh: true, migrated: true };
+    return { state: city.create(seed, now), backup: backup, fresh: true };
+  };
+
+  // Етап 1 → етап 2. Карта 12 × 12 не вміщує нову, тому: нове місто 24 × 24; запас, рівні карток і рівні ратуші та стін
+  // переносяться; інші будівлі не переставляємо, а повертаємо їхню повну вартість (з усіма рівнями) у запас.
+  city.migrateV1 = function (old, seed, now) {
+    var st = city.create(old.seed != null ? old.seed : seed, now);
+    var refund = {};
+    (old.buildings || []).forEach(function (b) {
+      if (!B[b.type]) return;
+      if (b.type === 'town_hall') { city.townHall(st).level = Math.max(1, Math.min(C.MAX_LEVEL, b.level | 0)); return; }
+      if (B[b.type].wall) return;
+      for (var l = 1; l <= Math.min(C.MAX_LEVEL, b.level | 0); l++) {
+        var cost = city.cost(b.type, l);
+        Object.keys(cost).forEach(function (k) { refund[k] = (refund[k] || 0) + cost[k]; });
+      }
+    });
+    var walls = (old.buildings || []).filter(function (b) { return b.type === 'wall_segment'; });
+    var wallLevel = walls.length ? Math.min.apply(null, walls.map(function (b) { return b.level | 0; })) : 1;
+    city.walls(st).forEach(function (w) { w.level = Math.max(1, Math.min(wallLevel, city.townHall(st).level)); w.hp = city.wallMaxHp(w); });
+    C.RESOURCES.forEach(function (k) {
+      var had = old.stock && typeof old.stock[k] === 'number' ? Math.floor(old.stock[k]) : 0;
+      st.stock[k] = Math.max(st.stock[k], had) + (refund[k] || 0);
+    });
+    st.cardLevels = old.cardLevels && typeof old.cardLevels === 'object' ? JSON.parse(JSON.stringify(old.cardLevels)) : {};
+    if (G.cityWorld) G.cityWorld.log(st, now, 'migrated', 'Місто перенесено на нову карту 24 × 24. Будівлі етапу 1 повернули свою вартість у запас.');
+    return st;
   };
 })(globalThis.GJ = globalThis.GJ || {});
