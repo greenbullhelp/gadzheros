@@ -297,7 +297,11 @@
     if (raw == null) return { state: city.create(seed, now), backup: null, fresh: true };
     var parsed = null;
     try { parsed = JSON.parse(raw); } catch (e) { parsed = null; }
-    if (parsed && parsed.version === C.VERSION) return { state: parsed, backup: null, fresh: false };
+    if (parsed && parsed.version === C.VERSION) {
+      // збереження з першої версії «Живої планети» бачило лише площу: відкриваємо й околиці (повторно нічого не змінює)
+      if (G.cityWorld && typeof parsed.fog === 'string' && parsed.map) G.cityWorld.revealStart(parsed);
+      return { state: parsed, backup: null, fresh: false };
+    }
     var old = parsed && parsed.version != null ? parsed.version : 'unknown';
     var backup = { key: C.BACKUP_PREFIX + old, value: raw };
     if (parsed && (parsed.version === 1 || parsed.version === 2)) return { state: city.migrateV1(parsed, seed, now), backup: backup, fresh: true, migrated: true };

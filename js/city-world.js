@@ -38,10 +38,31 @@
   };
   w.revealedCount = function (state) { return state.fog.split('1').length - 1; };
 
+  // Що видно на старті: околиці ратуші й найближча дорога на схід до мосту (щоб одразу було видно річку).
+  // Повертає, скільки клітинок відкрилось уперше; повторний виклик нічого не змінює.
+  w.revealStart = function (state) {
+    var h = hall(), F = C.FOG, n = w.reveal(state, h[0], h[1], M.squareHalf + F.startRadius);
+    n += w.reveal(state, h[0], h[1], F.startView || 0);
+    var cells = state.map && state.map.cells, T = C.TILES;
+    if (!cells || !F.roadView) return n;
+    var row = -1;
+    for (var r = h[0] - 1; r >= 0 && row < 0; r--) if (cells[r][h[1]].t === 'crossroads') row = r;
+    if (row < 0) return n;
+    var after = -1;
+    for (var c = h[1]; c < N; c++) {
+      var t = T[cells[row][c].t];
+      if (!t.road && after < 0) break;
+      n += w.reveal(state, row, c, F.roadView);
+      if (t.bridge) after = 3;
+      if (after >= 0 && after-- === 0) break;
+    }
+    return n;
+  };
+
   // ── Початок світу (для нового міста й після міграції) ──
   w.init = function (state, now) {
     state.fog = new Array(N * N + 1).join('0');
-    w.reveal(state, hall()[0], hall()[1], M.squareHalf + C.FOG.startRadius);
+    w.revealStart(state);
     state.units = []; state.camps = []; state.log = state.log || [];
     state.nextUnitId = 1; state.campSerial = 0; state.battle = null;
     for (var i = 0; i < K.initial; i++) w.spawnCamp(state, now);
