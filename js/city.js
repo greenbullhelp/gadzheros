@@ -152,13 +152,15 @@
     var chk = city.canBuild(state, type, r, c);
     if (!chk.ok) return chk;
     pay(state, chk.cost);
+    // Ліс: будівля замінює дерево на цій клітинці — під нею лишається трава.
+    if (C.TILES[city.tileAt(state, r, c)].forest) state.map.cells[r][c] = { t: 'grass', v: (r + c) % C.TILES.grass.art.length };
     return { ok: true, building: addBuilding(state, type, r, c, now) };
   };
 
   city.nextToMountain = function (state, r, c) {
     return [[-1, 0], [1, 0], [0, -1], [0, 1]].some(function (d) {
       var rr = r + d[0], cc = c + d[1];
-      return city.inBounds(rr, cc) && city.tileAt(state, rr, cc) === 'mountain';
+      return city.inBounds(rr, cc) && !!C.TILES[city.tileAt(state, rr, cc)].mountain;
     });
   };
 
@@ -298,12 +300,13 @@
     if (parsed && parsed.version === C.VERSION) return { state: parsed, backup: null, fresh: false };
     var old = parsed && parsed.version != null ? parsed.version : 'unknown';
     var backup = { key: C.BACKUP_PREFIX + old, value: raw };
-    if (parsed && parsed.version === 1) return { state: city.migrateV1(parsed, seed, now), backup: backup, fresh: true, migrated: true };
+    if (parsed && (parsed.version === 1 || parsed.version === 2)) return { state: city.migrateV1(parsed, seed, now), backup: backup, fresh: true, migrated: true };
     return { state: city.create(seed, now), backup: backup, fresh: true };
   };
 
-  // Етап 1 → етап 2. Карта 12 × 12 не вміщує нову, тому: нове місто 24 × 24; запас, рівні карток і рівні ратуші та стін
-  // переносяться; інші будівлі не переставляємо, а повертаємо їхню повну вартість (з усіма рівнями) у запас.
+  // Старе місто (версія 1 — 12 × 12, версія 2 — 24 × 24) → «Жива планета» 96 × 96. Стара карта не вміщується в нову, тому:
+  // нове місто; запас, рівні карток і рівні ратуші та стін переносяться; інші будівлі не переставляємо,
+  // а повертаємо їхню повну вартість (з усіма рівнями) у запас. Загони й табори старої карти не переносяться.
   city.migrateV1 = function (old, seed, now) {
     var st = city.create(old.seed != null ? old.seed : seed, now);
     var refund = {};
@@ -324,7 +327,7 @@
       st.stock[k] = Math.max(st.stock[k], had) + (refund[k] || 0);
     });
     st.cardLevels = old.cardLevels && typeof old.cardLevels === 'object' ? JSON.parse(JSON.stringify(old.cardLevels)) : {};
-    if (G.cityWorld) G.cityWorld.log(st, now, 'migrated', 'Місто перенесено на нову карту 24 × 24. Будівлі етапу 1 повернули свою вартість у запас.');
+    if (G.cityWorld) G.cityWorld.log(st, now, 'migrated', 'Місто перенесено на нову карту «Жива планета» 96 × 96. Старі будівлі повернули свою вартість у запас.');
     return st;
   };
 })(globalThis.GJ = globalThis.GJ || {});

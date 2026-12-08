@@ -30,7 +30,7 @@ const check = (ok, what) => { console.log((ok ? '  ok  ' : '  FAIL ') + what); i
   const touch = async (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((q, i) => ({ x: q[0], y: q[1], id: i })) });
   const tap = async (x, y) => { await touch('touchStart', [[x, y]]); await touch('touchEnd', []); };
   // 1. tap a plot -> plot sheet
-  let [x, y] = await scr(15, 10);
+  let [x, y] = await scr(84, 16);
   await tap(x, y); await p.waitForTimeout(400);
   check((await S()).sheet === 'plot', 'дотик по ділянці відкриває аркуш ділянки');
   // 2. drag pans and does not select/order
@@ -54,9 +54,9 @@ const check = (ok, what) => { console.log((ok ? '  ok  ' : '  FAIL ') + what); i
   await touch('touchEnd', []); await p.waitForTimeout(300);
   check(await p.evaluate(() => GJ.cityUi.view.k >= GJ.cityUi.minK()), 'щипок віддаляє, не далі мінімуму');
   // 4. double tap centres on hall
-  await p.evaluate(() => GJ.cityUi.centreOn(5, 5, null, false));
+  await p.evaluate(() => GJ.cityUi.centreOn(60, 40, null, false));
   await tap(300, 150); await p.waitForTimeout(80); await tap(302, 151); await p.waitForTimeout(600);
-  const hc = await scr(16, 12);
+  const hc = await scr(85, 18);
   check(Math.abs(hc[0] - vw / 2) < 3 && Math.abs(hc[1] - vh / 2) < 3, 'подвійний дотик ставить ратушу в центр');
   if (out) await p.screenshot({ path: path.join(out, `zoom-${vw}.png`) });
   // 5. set up barracks + units via state (as if built), reveal a camp
@@ -64,11 +64,12 @@ const check = (ok, what) => { console.log((ok ? '  ok  ' : '  FAIL ') + what); i
     const s = GJ.cityUi.state();
     for (const k of Object.keys(s.stock)) s.stock[k] = 5000;
     GJ.city.townHall(s).level = 3;
-    s.buildings.push({ id: 900, type: 'barracks', r: 15, c: 11, level: 1 });
-    s.buildings.push({ id: 901, type: 'house', r: 15, c: 13, level: 3 });
-    s.buildings.push({ id: 902, type: 'house', r: 17, c: 13, level: 3 });
+    s.buildings.push({ id: 900, type: 'barracks', r: 84, c: 17, level: 1 });
+    s.buildings.push({ id: 901, type: 'house', r: 84, c: 19, level: 3 });
+    s.buildings.push({ id: 902, type: 'house', r: 86, c: 19, level: 3 });
     GJ.cityWorld.train(s, 'scout', Date.now()); GJ.cityWorld.train(s, 'squad', Date.now());
-    const c = s.camps.filter(k => GJ.cityWorld.findPath(s, [16, 12], [k.r, k.c])).sort((a, b) => (Math.abs(a.c - a.r) + Math.abs(a.c + a.r - 23)) - (Math.abs(b.c - b.r) + Math.abs(b.c + b.r - 23)))[0];
+    const d = k => Math.max(Math.abs(k.r - 85), Math.abs(k.c - 18));
+    const c = s.camps.filter(k => GJ.cityWorld.findPath(s, [85, 18], [k.r, k.c])).sort((a, b) => d(a) - d(b))[0];
     GJ.cityUi.save();
     return c;
   });
@@ -79,11 +80,11 @@ const check = (ok, what) => { console.log((ok ? '  ok  ' : '  FAIL ') + what); i
   await p.tap('[data-act="deploy"]'); await p.waitForTimeout(400);
   check((await S()).unit === 1 && (await S()).sheet === 'unit', 'загін виведено й вибрано, відкрито аркуш загону');
   // tap on a fogged plot north -> scout moves
-  await p.evaluate(() => GJ.cityUi.centreOn(12, 12, 2, false)); await p.waitForTimeout(100);
-  [x, y] = await scr(10, 12);
+  await p.evaluate(() => GJ.cityUi.centreOn(81, 18, 2, false)); await p.waitForTimeout(100);
+  [x, y] = await scr(79, 18);
   await tap(x, y); await p.waitForTimeout(500);
   const u1 = await p.evaluate(() => { const u = GJ.cityUi.state().units[0]; return { status: u.status, order: u.order, len: u.path && u.path.length }; });
-  check(u1.status === 'moving' && u1.order.r === 10 && u1.order.c === 12, 'дотик із вибраним розвідником — наказ руху');
+  check(u1.status === 'moving' && u1.order.r === 79 && u1.order.c === 18, 'дотик із вибраним розвідником — наказ руху');
   // scout tries camp -> refused
   await p.evaluate(([r, c]) => { const s = GJ.cityUi.state(); GJ.cityWorld.reveal(s, r, c, 1); GJ.cityUi.centreOn(r, c, 2, false); }, [camp.r, camp.c]);
   await p.waitForTimeout(200);

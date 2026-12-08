@@ -41,7 +41,26 @@
     return imgs[path];
   }
   function ready(im) { return im.complete && im.naturalWidth > 0; }
-  function tileSprite(cell) { var t = T[cell.t]; return C.SPRITE_DIR + (cell.alt && t.alt ? t.alt : t.sprite) + C.SPRITE_EXT; }
+  function tileArt(cell) { var t = T[cell.t]; return t.art[cell.v] || t.art[0]; }
+  // Зменшені копії спрайтів клітинок (ширина — степінь двійки в пікселях екрана), з уже застосованим віддзеркаленням:
+  // на карті 96 × 96 одночасно видно тисячі клітинок, і малювати кожну з повного 375-піксельного малюнка задорого.
+  var mips = {};
+  function tileImage(art, devW) {
+    var im = img(C.SPRITE_DIR + art.s + C.SPRITE_EXT);
+    if (!ready(im)) return null;
+    var b = 16;
+    while (b < devW && b < 512) b *= 2;
+    var key = art.s + (art.f ? '|f|' : '||') + b;
+    if (mips[key]) return mips[key];
+    var cv = document.createElement('canvas');
+    cv.width = b; cv.height = Math.max(1, Math.round(b * im.naturalHeight / im.naturalWidth));
+    var g = cv.getContext('2d');
+    g.imageSmoothingQuality = 'high';
+    if (art.f) { g.translate(b, 0); g.scale(-1, 1); }
+    g.drawImage(im, 0, 0, cv.width, cv.height);
+    cv.ratio = im.naturalHeight / im.naturalWidth;
+    return (mips[key] = cv);
+  }
 
   // ── Геометрія й камера (D3) ──
   // Світові координати центру клітинки (r,c) при масштабі 1; центр карти — (0,0).
@@ -106,6 +125,15 @@
     })(t0);
   }
   var anim = 0;
+  // Найменший масштаб ≥ k, за якого ратуша стає в центр видимої частини (екран не виходить за ромб карти).
+  function hallK(k) {
+    var a2 = RA, b2 = RB, u = Math.abs(wx(HALL[0], HALL[1])), v = Math.abs(wy(HALL[0], HALL[1]));
+    var r = visRect(), w2 = (r[2] - r[0]) / 2, h2 = (r[3] - r[1]) / 2;
+    for (var kk = Math.max(k, minK()); kk < maxK(); kk *= 1.05) {
+      if ((u + w2 / kk) / a2 + (v + h2 / kk) / b2 <= 1) return kk;
+    }
+    return maxK();
+  }
 
   // ── Малювання (лише на вимогу) ──
   function queueDraw() {
@@ -117,10 +145,66 @@
     ctx.beginPath();
     ctx.moveTo(cx, cy - h / 2); ctx.lineTo(cx + w / 2, cy); ctx.lineTo(cx, cy + h / 2); ctx.lineTo(cx - w / 2, cy); ctx.closePath();
   }
-  function fogShape(cx, cy, w, h, slab) {
-    ctx.beginPath();
-    ctx.moveTo(cx, cy - h / 2); ctx.lineTo(cx + w / 2, cy); ctx.lineTo(cx + w / 2, cy + slab);
-    ctx.lineTo(cx, cy + h / 2 + slab); ctx.lineTo(cx - w / 2, cy + slab); ctx.lineTo(cx - w / 2, cy); ctx.closePath();
+
+
+  // ── Шматки карти для дальнього масштабу ──
+  // Карта 96 × 96 здалеку — це тисячі клітинок на екрані; щоб кадр лишався легким, клітинки й туман шматка 16 × 16
+  // малюються один раз в окреме полотно (з розміром клітинки — степінь двійки в пікселях екрана). Шматок перемальовується,
+  // лише коли змінились його клітинки чи туман (підпис), або не всі малюнки ще завантажились.
+  var CH = 16, NCH = Math.ceil(N / CH), CHUNK_MAX_PX = 64, FOG_FILL = '#1e1a16', chunkTick = 0;
+  var chunks = {}, chunkBucket = 0, TIDX = {};
+  Object.keys(T).forEach(function (key, i) { TIDX[key] = i + 1; });
+  function chunkSig(i, j) {
+    var h = 7, f = state.fog;
+    for (var r = i * CH; r < Math.min(N, i * CH + CH); r++) for (var c = j * CH; c < Math.min(N, j * CH + CH); c++) {
+      var cell = state.map.cells[r][c];
+      h = (Math.imul(h, 31) + (f.charCodeAt(r * N + c) === 49 ? 1 : 0) + TIDX[cell.t] * 2 + cell.v * 512) | 0;
+    }
+    return h;
+  }
+  function chunkBox(i, j) {
+    var r0 = i * CH, c0 = j * CH, r1 = Math.min(N, r0 + CH) - 1, c1 = Math.min(N, c0 + CH) - 1;
+    return { x0: wx(r1, c0) - TILE / 2, x1: wx(r0, c1) + TILE / 2, y0: wy(r0, c0) - FH / 2 - TILE * 1.1, y1: wy(r1, c1) + FH / 2 + TILE * 0.6 };
+  }
+  function renderChunk(i, j, b) {
+    var box = chunkBox(i, j), kc = b / TILE, cv2 = document.createElement('canvas');
+    cv2.width = Math.ceil((box.x1 - box.x0) * kc); cv2.height = Math.ceil((box.y1 - box.y0) * kc);
+    var g = cv2.getContext('2d'), tw = b, fhc = FH * kc, slabc = A.slab * (b / A.width), complete = true;
+    var r0 = i * CH, c0 = j * CH, r1 = Math.min(N, r0 + CH) - 1, c1 = Math.min(N, c0 + CH) - 1;
+    for (var d = r0 + c0; d <= r1 + c1; d++) for (var r = Math.max(r0, d - c1); r <= Math.min(r1, d - c0); r++) {
+      var c = d - r, X = (wx(r, c) - box.x0) * kc, Y = (wy(r, c) - box.y0) * kc;
+      if (!W.isRevealed(state, r, c)) {
+        g.beginPath(); g.moveTo(X, Y - fhc / 2); g.lineTo(X + tw / 2, Y); g.lineTo(X + tw / 2, Y + slabc);
+        g.lineTo(X, Y + fhc / 2 + slabc); g.lineTo(X - tw / 2, Y + slabc); g.lineTo(X - tw / 2, Y); g.closePath();
+        g.fillStyle = FOG_FILL; g.fill();
+        continue;
+      }
+      var im2 = tileImage(tileArt(state.map.cells[r][c]), b);
+      if (!im2) { complete = false; continue; }
+      var th = tw * im2.ratio;
+      g.drawImage(im2, X - tw / 2, Y + fhc / 2 + slabc - th, tw, th);
+    }
+    return { cv: cv2, box: box, sig: complete ? chunkSig(i, j) : null };
+  }
+  function drawChunks(k, devW) {
+    var b = 16;
+    while (b < devW && b < CHUNK_MAX_PX) b *= 2;
+    if (b !== chunkBucket) { chunks = {}; chunkBucket = b; }
+    for (var d = 0; d <= 2 * (NCH - 1); d++) for (var i = Math.max(0, d - NCH + 1); i <= Math.min(NCH - 1, d); i++) {
+      var j = d - i, box = chunkBox(i, j);
+      var X = view.x + box.x0 * k, Y = view.y + box.y0 * k, Wc = (box.x1 - box.x0) * k, Hc = (box.y1 - box.y0) * k;
+      if (X > Wd || Y > Ht || X + Wc < 0 || Y + Hc < 0) continue;
+      var key = i + ',' + j, ch = chunks[key];
+      if (!ch || ch.sig === null || ch.sig !== chunkSig(i, j)) ch = chunks[key] = renderChunk(i, j, b);
+      ch.used = ++chunkTick;
+      ctx.drawImage(ch.cv, X, Y, Wc, Hc);
+    }
+    // пам'ять: великих шматків тримаємо не більше 24 (яких торкались найпізніше), малих — усі
+    var keys = Object.keys(chunks), keep = b <= 32 ? NCH * NCH : 24;
+    if (keys.length > keep) {
+      keys.sort(function (a2, b2) { return chunks[a2].used - chunks[b2].used; });
+      keys.slice(0, keys.length - keep).forEach(function (key2) { delete chunks[key2]; });
+    }
   }
 
   function draw() {
@@ -131,24 +215,33 @@
     var vis = function (x, y) { return x > -w && x < Wd + w && y > -w * 1.6 && y < Ht + w; };
     var valid = place ? placeable(place) : null;
 
-    // клітинки й туман: від дальніх до ближніх
-    for (var d = 0; d <= 2 * (N - 1); d++) {
+    // клітинки: здалеку — готовими шматками карти, зблизька — кожна окремо (від дальніх до ближніх, туман поверх)
+    var tw = A.width * s, devW = tw * dpr, fogged = [];
+    if (devW <= CHUNK_MAX_PX) drawChunks(k, devW);
+    else for (var d = 0; d <= 2 * (N - 1); d++) {
       for (r = Math.max(0, d - N + 1); r <= Math.min(N - 1, d); r++) {
         c = d - r; x = sx(r, c); y = sy(r, c);
         if (!vis(x, y)) continue;
-        if (!W.isRevealed(state, r, c)) {
-          fogShape(x, y, w, fh, slab);
-          ctx.fillStyle = (r + c) % 2 ? '#1d1915' : '#201b17'; ctx.fill();
-          ctx.strokeStyle = 'rgba(201,168,92,.07)'; ctx.lineWidth = 1; ctx.stroke();
-          continue;
-        }
-        im = img(tileSprite(state.map.cells[r][c]));
-        if (ready(im)) {
-          var tw = im.naturalWidth * s, th = im.naturalHeight * s;
-          ctx.drawImage(im, x - tw / 2, y + fh / 2 + slab - th, tw, th);
-        }
-        if (valid && valid[r * N + c]) { diamond(x, y, w, fh); ctx.fillStyle = 'rgba(143,174,90,.28)'; ctx.fill(); ctx.strokeStyle = 'rgba(201,168,92,.55)'; ctx.lineWidth = 1; ctx.stroke(); }
+        if (!W.isRevealed(state, r, c)) { fogged.push(x, y); continue; }
+        im = tileImage(tileArt(state.map.cells[r][c]), devW);
+        if (im) { var th = tw * im.ratio; ctx.drawImage(im, x - tw / 2, y + fh / 2 + slab - th, tw, th); }
       }
+    }
+    if (fogged.length) {
+      ctx.beginPath();
+      for (var fi = 0; fi < fogged.length; fi += 2) {
+        x = fogged[fi]; y = fogged[fi + 1];
+        ctx.moveTo(x, y - fh / 2); ctx.lineTo(x + w / 2, y); ctx.lineTo(x + w / 2, y + slab);
+        ctx.lineTo(x, y + fh / 2 + slab); ctx.lineTo(x - w / 2, y + slab); ctx.lineTo(x - w / 2, y); ctx.closePath();
+      }
+      ctx.fillStyle = FOG_FILL; ctx.fill();
+      ctx.strokeStyle = 'rgba(201,168,92,.07)'; ctx.lineWidth = 1; ctx.stroke();
+    }
+    if (valid) for (r = 0; r < N; r++) for (c = 0; c < N; c++) {
+      if (!valid[r * N + c]) continue;
+      x = sx(r, c); y = sy(r, c);
+      if (!vis(x, y)) continue;
+      diamond(x, y, w, fh); ctx.fillStyle = 'rgba(143,174,90,.28)'; ctx.fill(); ctx.strokeStyle = 'rgba(201,168,92,.55)'; ctx.lineWidth = 1; ctx.stroke();
     }
     // вибрана ділянка
     if (sel.plot) {
@@ -428,7 +521,7 @@
     var cell = state.map.cells[r][c], tile = T[cell.t];
     var gen = G.city.canBuild(state, 'house', r, c), title = cell.hall ? 'Ратуша' : tile.name;
     if (!gen.ok && /рамка|будувати не можна|Межа|Місце ратуші|Поза|табір/.test(gen.reason)) return { title: title, body: '<p class="hint">' + esc(gen.reason) + '</p>' };
-    return { title: title, body: '<p class="hint">Ділянка ' + r + ', ' + c + '</p>' + C.BUILD_MENU.map(function (type) {
+    return { title: title, body: '<p class="hint">Ділянка ' + r + ', ' + c + (tile.forest ? ' · будівля замінить дерево' : '') + '</p>' + C.BUILD_MENU.map(function (type) {
       return act(B[type].name, 'data-act="build" data-type="' + type + '" data-r="' + r + '" data-c="' + c + '"', G.city.canBuild(state, type, r, c), G.city.cost(type, 1));
     }).join('') };
   }
@@ -634,7 +727,7 @@
     var t = performance.now(), px = e.clientX, py = e.clientY;
     if (lastTap && t - lastTap.t < 300 && Math.hypot(px - lastTap.x, py - lastTap.y) < 30) {
       clearTimeout(tapTimer); lastTap = null;
-      centreOn(HALL[0], HALL[1], Math.max(view.k, minK() * 1.6), true);   // з найменшого масштабу центрувати нікуди — трохи наближаємо
+      centreOn(HALL[0], HALL[1], hallK(Math.max(view.k, minK() * 1.6)), true);   // місто в куті карти: наближаємо, доки ратушу можна поставити в центр
       return;
     }
     lastTap = { t: t, x: px, y: py };
@@ -727,7 +820,7 @@
     place = null; $('cityPill').hidden = true;
     G.ui.show('scr-city');
     resize();
-    if (firstOpen) { firstOpen = false; view.k = minK() * 1.2; centreOn(HALL[0], HALL[1], view.k, false); }
+    if (firstOpen) { firstOpen = false; centreOn(HALL[0], HALL[1], hallK(minK() * 1.2), false); }
     renderRes(); renderSheet(); draw();
     refreshTimer();
     tick();

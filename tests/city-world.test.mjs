@@ -7,7 +7,7 @@ import vm from 'node:vm';
 import assert from 'node:assert/strict';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const FILES = ['js/data.js', 'js/engine.js', 'js/bot.js', 'js/city-config.js', 'js/city-map.js', 'js/city.js', 'js/city-world.js', 'js/city-battle.js'];
+const FILES = ['js/data.js', 'js/engine.js', 'js/bot.js', 'js/city-config.js', 'js/planet-map.js', 'js/city-map.js', 'js/city.js', 'js/city-world.js', 'js/city-battle.js'];
 function load() {
   const ctx = vm.createContext({ console, Math, Date });
   for (const f of FILES) vm.runInContext(readFileSync(join(root, f), 'utf8'), ctx, { filename: f });
@@ -21,14 +21,15 @@ function test(name, fn) {
   try { fn(); passed++; console.log('  ok  ' + name); }
   catch (e) { failed++; console.log('  FAIL ' + name + '\n       ' + (e && e.stack || e)); }
 }
+const HALL = [85, 18], HR = 85, HC = 18;   // ратуша нової карти (C.MAP.townHall)
 console.log('GADJEROS: тести світу міста');
 
 // Місто з казармою, запасом і населенням (казарма вручну — без перевірок будівництва).
 function setup(seed = 7) {
   const G = load(), W = G.cityWorld;
   const s = G.city.create(seed, 0);
-  s.buildings.push({ id: 900, type: 'barracks', r: 15, c: 11, level: 1 });
-  s.buildings.push({ id: 901, type: 'house', r: 15, c: 13, level: 5 });
+  s.buildings.push({ id: 900, type: 'barracks', r: 84, c: 17, level: 1 });
+  s.buildings.push({ id: 901, type: 'house', r: 84, c: 19, level: 5 });
   G.city.townHall(s).level = 5;
   s.buildings.find(b => b.type === 'house').level = 5;
   for (const k of Object.keys(s.stock)) s.stock[k] = 10000;
@@ -36,20 +37,20 @@ function setup(seed = 7) {
 }
 // Знайти відкриту прохідну клітинку на відстані d від ратуші (поза містом), до якої є шлях.
 function target(G, W, s, minD = 6) {
-  for (let r = 1; r < 23; r++) for (let c = 1; c < 23; c++) {
-    if (Math.max(Math.abs(r - 16), Math.abs(c - 12)) < minD) continue;
-    if (W.walkable(s, r, c) && !W.campAt(s, r, c) && W.findPath(s, [16, 12], [r, c])) return [r, c];
+  for (let r = HR - minD - 4; r < HR; r++) for (let c = HC - 6; c < HC + 12; c++) {
+    if (Math.max(Math.abs(r - HR), Math.abs(c - HC)) < minD) continue;
+    if (W.walkable(s, r, c) && !W.campAt(s, r, c) && W.findPath(s, HALL, [r, c])) return [r, c];
   }
 }
 
 // ── Шляхи (M1, M4) ──
-test('A*: шлях не перетинає ліс, гори, воду, рамку, будівлі й стіни', () => {
+test('A*: шлях не перетинає гори, воду, рамку, будівлі й стіни (ліс прохідний)', () => {
   const { G, W, s } = setup();
   for (let seed = 1; seed <= 20; seed++) {
     const S = G.city.create(seed, 0);
     for (let k = 0; k < 6; k++) {
-      const to = [1 + (seed * 7 + k * 5) % 22, 1 + (seed * 3 + k * 11) % 22];
-      const p = W.findPath(S, [16, 12], to);
+      const to = [1 + (seed * 7 + k * 5) % 94, 1 + (seed * 3 + k * 11) % 94];
+      const p = W.findPath(S, HALL, to);
       if (!p) continue;
       p.slice(1).forEach(([r, c]) => {
         const t = S.map.cells[r][c].t, def = G.CITY.TILES[t];
@@ -62,13 +63,13 @@ test('A*: шлях не перетинає ліс, гори, воду, рамк�
     }
   }
   // з міста — лише через прохід у стіні
-  const out = W.findPath(s, [16, 12], [10, 12]);
-  assert.ok(out.some(([r, c]) => r === 13 && c === 12));
+  const out = W.findPath(s, HALL, [HR - 6, HC]);
+  assert.ok(out.some(([r, c]) => r === HR - 3 && c === HC));
 });
 
 test('A*: болото коштує вдвічі, загін його обходить, якщо обхід не довший', () => {
   const { G, W, s } = setup();
-  for (let r = 1; r < 23; r++) for (let c = 1; c < 23; c++) if (!G.city.isFrame(r, c)) s.map.cells[r][c].t = 'ground';
+  for (let r = 1; r < 23; r++) for (let c = 1; c < 23; c++) if (!G.city.isFrame(r, c)) s.map.cells[r][c].t = 'grass';
   s.buildings = s.buildings.filter(b => b.type !== 'wall_segment');
   s.map.cells[10][5].t = 'marsh';
   // одна клітинка болота: прямо 4 кроки = вартість 5, обхід = 6 → іде прямо
@@ -78,10 +79,9 @@ test('A*: болото коштує вдвічі, загін його обход
   const p = W.findPath(s, [10, 3], [10, 7]);
   assert.equal(p.length, 7);
   assert.ok(!p.some(([r, c]) => r === 10 && c >= 4 && c <= 6));
-  s.map.cells[10][4].t = s.map.cells[10][6].t = 'ground';
-  // коли обходу немає — іде болотом і час удвічі довший на цьому кроці
-  s.map.cells[9][5].t = 'forestA'; s.map.cells[11][5].t = 'forestA';
-  for (let r = 1; r < 23; r++) if (r !== 10) s.map.cells[r][5].t = 'forestA';
+  s.map.cells[10][4].t = s.map.cells[10][6].t = 'grass';
+  // коли обходу немає (гори) — іде болотом і час удвічі довший на цьому кроці
+  for (let r = 1; r < 60; r++) if (r !== 10) s.map.cells[r][5].t = 'mountain';
   const u = W.train(s, 'scout', 0).unit; W.deploy(s, u.id, 0);
   u.r = 10; u.c = 3;
   W.order(s, u.id, [10, 7], 0);
@@ -91,8 +91,8 @@ test('A*: болото коштує вдвічі, загін його обход
 test('A*: на клітинку будівлі чи стіни наказ не йде', () => {
   const { W, s } = setup();
   const u = W.train(s, 'squad', 0).unit;
-  assert.equal(W.order(s, u.id, [13, 11], 0).reason, 'Туди не пройти');   // стіна
-  assert.equal(W.order(s, u.id, [15, 11], 0).reason, 'Туди не пройти');   // казарма
+  assert.equal(W.order(s, u.id, [HR - 3, HC - 1], 0).reason, 'Туди не пройти');   // стіна
+  assert.equal(W.order(s, u.id, [HR - 1, HC - 1], 0).reason, 'Туди не пройти');   // казарма
 });
 
 // ── Загони ──
@@ -154,9 +154,9 @@ test('розвідник відкриває радіус 2 на кожному �
     if (G.city.inBounds(r + dr, c + dc)) assert.ok(W.isRevealed(s, r + dr, c + dc), `${r + dr},${c + dc}`);
   }
   // радіус рівно 2: клітинка на відстані 3 від кінця шляху, якої не торкався шлях, лишилась у тумані
-  const far = [to[0] + (to[0] > 12 ? 3 : -3), to[1]];
+  const far = [to[0] - 3, to[1]];
   const touched = path.some(([r, c]) => Math.max(Math.abs(r - far[0]), Math.abs(c - far[1])) <= 2) ||
-    Math.max(Math.abs(far[0] - 16), Math.abs(far[1] - 12)) <= 5;
+    Math.max(Math.abs(far[0] - HR), Math.abs(far[1] - HC)) <= 5;
   if (!touched) assert.ok(!W.isRevealed(s, far[0], far[1]));
   const again = G.city.restore(G.city.serialize(s), 1, sc.times[path.length - 1]).state;
   assert.equal(again.fog, s.fog);
@@ -169,9 +169,9 @@ test('розвідник відкриває радіус 2 на кожному �
 test('туман: нове місто бачить лише площу й 2 клітинки довкола', () => {
   const G = load(), W = G.cityWorld, s = G.city.create(7, 0);
   assert.equal(W.revealedCount(s), 11 * 11);
-  assert.ok(W.isRevealed(s, 16, 12) && W.isRevealed(s, 11, 7) && W.isRevealed(s, 21, 17));
-  assert.ok(!W.isRevealed(s, 10, 12) && !W.isRevealed(s, 4, 12));
-  assert.equal(G.city.canBuild(s, 'house', 9, 10).reason, 'Ділянку ще не розвідано');
+  assert.ok(W.isRevealed(s, HR, HC) && W.isRevealed(s, HR - 5, HC - 5) && W.isRevealed(s, HR + 5, HC + 5));
+  assert.ok(!W.isRevealed(s, HR - 6, HC) && !W.isRevealed(s, 12, HC));
+  assert.equal(G.city.canBuild(s, 'house', HR - 7, HC - 2).reason, 'Ділянку ще не розвідано');
 });
 
 test('накази: розвідник не атакує; новий наказ замінює старий; «Стоп» тримає позицію; «Додому»', () => {
@@ -255,7 +255,7 @@ test('табори: перемога прибирає табір і дає зд�
 test('набіги вимкнено (D9): scheduleRaid нічого не планує', () => {
   const G = load(), s = G.city.create(7, 0);
   assert.equal(G.CITY.RAID.raidsEnabled, false);
-  assert.equal(G.city.scheduleRaid(s, 0, [0, 12]).ok, false);
+  assert.equal(G.city.scheduleRaid(s, 0, [0, HC]).ok, false);
   assert.equal(s.raids.length, 0);
   assert.equal(G.city.processRaids(s, 10 * H).length, 0);
 });
@@ -264,7 +264,7 @@ test('набіги вимкнено (D9): scheduleRaid нічого не пла�
 function attackSetup() {
   const x = setup();
   const { G, W, s } = x;
-  const camp = s.camps.find(k => W.findPath(s, [16, 12], [k.r, k.c]));
+  const camp = s.camps.find(k => W.findPath(s, HALL, [k.r, k.c]));
   W.reveal(s, camp.r, camp.c, 1);
   const sq = W.train(s, 'squad', 0).unit;
   assert.ok(W.order(s, sq.id, [camp.r, camp.c], 0).ok);
@@ -332,8 +332,8 @@ test('міграція етапу 1: резервна копія v1, запас 
   assert.equal(res.backup.key, 'gadzheros_city_backup_v1');
   assert.equal(res.backup.value, raw);
   const st = res.state;
-  assert.equal(st.version, 2);
-  assert.equal(st.map.cells.length, 24);
+  assert.equal(st.version, 3);
+  assert.equal(st.map.cells.length, 96);
   assert.equal(G.city.townHall(st).level, 2);
   assert.equal(st.cardLevels.legion, 3);
   // ферма рівнів 1 і 2: (30 + 48) золота, (5 + 8) ремесел
@@ -341,7 +341,26 @@ test('міграція етапу 1: резервна копія v1, запас 
   assert.equal(st.stock.crafts, 100 + 13);
   assert.ok(G.city.walls(st).every(w => w.level === 2 && w.hp === 450));
   assert.ok(st.log.some(e => e.kind === 'migrated'));
-  assert.ok(Array.isArray(st.units) && st.fog.length === 576);
+  assert.ok(Array.isArray(st.units) && st.fog.length === 96 * 96);
+});
+
+test('міграція етапу 2 (24 × 24) → «Жива планета»: резервна копія v2, нова карта 96 × 96, вартість будівель повернуто', () => {
+  const G = load();
+  const v2 = { version: 2, seed: 9, stock: { food: 10, crafts: 10, gold: 500, coal: 0 }, cardLevels: { archer: 2 },
+    buildings: [{ id: 1, type: 'town_hall', r: 16, c: 12, level: 3 }, { id: 2, type: 'house', r: 15, c: 13, level: 1, store: 0, lastAt: 0 }],
+    fog: '0'.repeat(576), units: [], camps: [], log: [], raids: [], raidLog: [] };
+  const raw = JSON.stringify(v2);
+  const res = G.city.restore(raw, 1, 0);
+  assert.equal(res.backup.key, 'gadzheros_city_backup_v2');
+  assert.equal(res.backup.value, raw);
+  const st = res.state;
+  assert.equal(st.version, 3);
+  assert.equal(st.map.cells.length, 96);
+  assert.deepEqual([G.city.townHall(st).r, G.city.townHall(st).c, G.city.townHall(st).level], [85, 18, 3]);
+  assert.equal(st.cardLevels.archer, 2);
+  assert.equal(st.stock.gold, 500 + 20);   // будинок рівня 1: 20 золота, 10 ремесел
+  assert.equal(st.fog.length, 96 * 96);
+  assert.ok(G.cityMap.validate(st.map, st.buildings).ok);
 });
 
 test('збереження: загони, туман, табори й журнал переживають перезавантаження', () => {
