@@ -196,6 +196,10 @@ button { font: inherit; color: inherit; }
   .rotate-ico { width: 46px; height: 74px; margin: 0 auto 18px; border: 2px solid var(--gold); border-radius: 8px; transform: rotate(-90deg); }
 }
 
+@media (max-height: 450px) {
+  .menu { bottom: calc(14px + var(--sb) + 20px); }
+}
+
 @media (max-height: 340px) {
   .btn-big { padding: 8px 32px; }
   .menu { gap: 6px; }
